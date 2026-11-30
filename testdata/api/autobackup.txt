@@ -8,6 +8,8 @@ func CopyPrivate(ctx context.Context, source, destination string, limit int64) (
 
 func Create(ctx context.Context, c Config, snapshot Snapshot) (output string, err error)
 
+func LastVerified(directory string) (time.Time, error)
+
 type Config struct {
 	Name         string
 	Directory    string

@@ -1,0 +1,10 @@
+[
+  {
+    "name": "operator health probes never follow redirects",
+    "file": "diagnostics/diagnostics.go",
+    "before": "return http.ErrUseLastResponse",
+    "after": "return nil",
+    "package": "./diagnostics",
+    "run": "^TestProbeChecksOnlyHealthAndNeverFollowsRedirect$"
+  }
+]

@@ -1,0 +1,9 @@
+package diagnostics // import "github.com/airencracken/comfylib/diagnostics"
+
+type Check struct {
+	Name string
+	Note string
+	OK   bool
+}
+
+func Inspect(ctx context.Context, app string, probe bool) ([]Check, error)

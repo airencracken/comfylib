@@ -19,6 +19,7 @@ Build with Go 1.26.11 or later on 1.26, or Go 1.27.4 or later on 1.27.
 | [`autobackup`](autobackup) | Schedules compressed private snapshots with bounded retention. |
 | [`brandimage`](brandimage) | Bounds uploaded PNG, JPEG and GIF branding images and converts them to PNG. |
 | [`clientip`](clientip) | Finds the client address and scheme behind trusted proxies. |
+| [`diagnostics`](diagnostics) | Checks service settings, public URL and last recorded verified backup. |
 | [`displaytime`](displaytime) | Validates and formats saved account timezones. See [display time](docs/display-time.md). |
 | [`invitation`](invitation) | Reports whether an invitation is open, revoked, expired or used up. |
 | [`keyfile`](keyfile) | Loads a key from its own file and creates it atomically on first use. |
@@ -49,6 +50,14 @@ Serve `ui.Assets()` at `/static/comfyware/`. Load `accounts.css`,
 `components.css` and, for palettes, `palettes.css` after the app stylesheet.
 Load `theme.js` and `suite.js` in `<head>` without `defer`. [Theming](docs/theming.md) lists
 the tokens and palettes.
+
+## Operator diagnostics
+
+Run `comfy-doctor APP` in the service environment for Folkweave, Imvault,
+Songstead, Tidings or Witmoot. Build it with `go build ./cmd/comfy-doctor`.
+The report omits configuration values and paths. Add `--probe` before the
+app name to request `/healthz` at the configured public URL. Exit status
+1 means a check needs attention, and 2 indicates invalid usage.
 
 ## Checks
 

@@ -218,6 +218,13 @@ func (r *Runner) attempt(ctx context.Context) time.Time {
 
 const stateName = ".automatic-backup.json"
 
+// LastVerified reads the saved time of the last verified backup in directory.
+// It exposes no paths, archive names, or backup error details.
+func LastVerified(directory string) (time.Time, error) {
+	state, err := loadState(directory)
+	return state.LastSuccess, err
+}
+
 func loadState(directory string) (s savedState, err error) {
 	info, err := os.Lstat(directory)
 	if err != nil {

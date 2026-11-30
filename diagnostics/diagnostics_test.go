@@ -14,8 +14,8 @@ import (
 )
 
 func TestInspectRedactsSettingsAndReadsBackupWithoutWrites(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.Chmod(dir, 0700); err != nil {
+	dir := filepath.Join(t.TempDir(), "data")
+	if err := os.Mkdir(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("TIDINGS_DATA_DIR", dir)
@@ -49,7 +49,7 @@ func TestProbeChecksOnlyHealthAndNeverFollowsRedirect(t *testing.T) {
 	paths := make(chan string, 2)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		paths <- r.URL.Path
-		fmt.Fprintln(w, "ok")
+		_, _ = fmt.Fprintln(w, "ok")
 	}))
 	defer server.Close()
 	redirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -66,6 +66,16 @@ func TestProbeChecksOnlyHealthAndNeverFollowsRedirect(t *testing.T) {
 	}
 	if !reflect.DeepEqual(visited, []string{"/healthz"}) {
 		t.Fatal("probe tried unexpected paths", visited)
+	}
+}
+
+func TestHealthProbeRejectsAnOversizeReply(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, "ok"+strings.Repeat(" ", 31))
+	}))
+	defer server.Close()
+	if checkOrigin(t.Context(), server.URL, true).OK {
+		t.Fatal("health probe accepted an oversized response")
 	}
 }
 

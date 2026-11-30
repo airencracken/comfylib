@@ -90,14 +90,25 @@ func checkOrigin(ctx context.Context, raw string, probe bool) Check {
 		return Check{"Public URL", "No public URL is configured.", false}
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.Hostname() == "" || u.User != nil || u.Opaque != "" ||
-		(u.Scheme != "http" && u.Scheme != "https") || (u.Path != "" && u.Path != "/") ||
-		u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+	if err != nil || !isPublicOrigin(u) {
 		return Check{"Public URL", "Set a valid HTTP or HTTPS origin.", false}
 	}
 	if !probe {
 		return Check{"Public URL", "The origin is valid. Use --probe to check its health endpoint.", true}
 	}
+	if probeHealth(ctx, u) {
+		return Check{"Public URL", "The health endpoint replied.", true}
+	}
+	return Check{"Public URL", "The health endpoint did not return a healthy response.", false}
+}
+
+func isPublicOrigin(u *url.URL) bool {
+	return (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != "" &&
+		u.User == nil && u.Opaque == "" && (u.Path == "" || u.Path == "/") &&
+		u.RawQuery == "" && !u.ForceQuery && u.Fragment == ""
+}
+
+func probeHealth(ctx context.Context, u *url.URL) bool {
 	u.Path, u.RawPath = "/healthz", ""
 	client := &http.Client{
 		Timeout: 5 * time.Second,
@@ -106,15 +117,14 @@ func checkOrigin(ctx context.Context, raw string, probe bool) Check {
 		},
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
-	if err == nil {
-		var response *http.Response
-		if response, err = client.Do(req); err == nil {
-			defer response.Body.Close()
-			body, err := io.ReadAll(io.LimitReader(response.Body, 32))
-			if err == nil && response.StatusCode == http.StatusOK && strings.TrimSpace(string(body)) == "ok" {
-				return Check{"Public URL", "The health endpoint replied.", true}
-			}
-		}
+	if err != nil {
+		return false
 	}
-	return Check{"Public URL", "The health endpoint did not return a healthy response.", false}
+	response, err := client.Do(req)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = response.Body.Close() }()
+	body, err := io.ReadAll(io.LimitReader(response.Body, 33))
+	return err == nil && len(body) <= 32 && response.StatusCode == http.StatusOK && strings.TrimSpace(string(body)) == "ok"
 }

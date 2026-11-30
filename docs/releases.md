@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.9.0
+
+`comfy-doctor` checks service settings, the data directory, the public URL, and the last recorded verified backup across the five apps. Reports omit configuration values and paths. Pass `--probe` to request the configured public health endpoint.
+
 ## 0.8.0
 
 - `totp` provides the same authenticator codes and recovery-code digests

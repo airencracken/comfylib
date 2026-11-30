@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -15,9 +16,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("comfy-doctor", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	probe := flags.Bool("probe", false, "request /healthz from the configured public origin")
-	flags.Usage = func() { fmt.Fprintln(stderr, "Usage: comfy-doctor [--probe] APP") }
+	flags.Usage = func() { _, _ = fmt.Fprintln(stderr, "Usage: comfy-doctor [--probe] APP") }
 	if err := flags.Parse(args); err != nil {
-		if err == flag.ErrHelp {
+		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
 		return 2
@@ -28,7 +29,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	checks, err := diagnostics.Inspect(ctx, flags.Arg(0), *probe)
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		_, _ = fmt.Fprintln(stderr, err)
 		return 2
 	}
 	result := 0
@@ -37,7 +38,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		if !check.OK {
 			label, result = "CHECK", 1
 		}
-		fmt.Fprintf(stdout, "%s  %s. %s\n", label, check.Name, check.Note)
+		if _, err := fmt.Fprintf(stdout, "%s  %s. %s\n", label, check.Name, check.Note); err != nil {
+			return 1
+		}
 	}
 	return result
 }

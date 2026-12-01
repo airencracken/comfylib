@@ -1,0 +1,9 @@
+package navigation // import "github.com/airencracken/comfylib/navigation"
+
+func Anchor(list, fragment string) string
+
+func Link(destination, returnTo string) string
+
+func Local(raw string) *url.URL
+
+func Return(values url.Values) *url.URL

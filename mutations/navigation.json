@@ -1,0 +1,18 @@
+[
+  {
+    "name": "return links keep the destination fragment",
+    "file": "navigation/navigation.go",
+    "before": "target.RawQuery = q.Encode()",
+    "after": "target.RawQuery = q.Encode()\n\ttarget.Fragment = \"\"",
+    "package": "./navigation",
+    "run": "^TestReturnLinkRoundTrip$"
+  },
+  {
+    "name": "return links reject repeated values",
+    "file": "navigation/navigation.go",
+    "before": "len(input) == 1",
+    "after": "len(input) > 0",
+    "package": "./navigation",
+    "run": "^TestRejectUnsafeReturns$"
+  }
+]

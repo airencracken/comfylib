@@ -23,6 +23,7 @@ Build with Go 1.26.11 or later on 1.26, or Go 1.27.4 or later on 1.27.
 | [`displaytime`](displaytime) | Validates and formats saved account timezones. See [display time](docs/display-time.md). |
 | [`invitation`](invitation) | Reports whether an invitation is open, revoked, expired or used up. |
 | [`keyfile`](keyfile) | Loads a key from its own file and creates it atomically on first use. |
+| [`navigation`](navigation) | Validates local return URLs and preserves list and detail anchors. |
 | [`memberprofile`](memberprofile) | Validates optional names, bios and profile links. |
 | [`oidc`](oidc) | Separate module: OpenID Connect sign-in for existing local accounts. |
 | [`password`](password) | Reads confirmed passwords from a hidden prompt, stdin or a private file. |

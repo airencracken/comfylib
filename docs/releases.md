@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.10.0
+
+The navigation package validates local list URLs and preserves row anchors in detail links. Shared browser checks verify that returning to a list brings the intended row back into view.
+
 ## 0.9.0
 
 `comfy-doctor` checks service settings, the data directory, the public URL, and the last recorded verified backup across the five apps. Reports omit configuration values and paths. Pass `--probe` to request the configured public health endpoint.

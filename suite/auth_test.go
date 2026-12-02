@@ -63,3 +63,23 @@ func TestAuthUsesApplicationNetworkPolicy(t *testing.T) {
 		t.Fatal("application network policy ignored")
 	}
 }
+
+func TestIssuerOriginForAccountLinkForms(t *testing.T) {
+	for _, tc := range []struct{ issuer, origin string }{
+		{"https://id.example.test:443/oidc/realm", "https://id.example.test:443"},
+		{"http://127.0.0.1:18556", "http://127.0.0.1:18556"},
+		{"http://[::1]:18556", "http://[::1]:18556"},
+	} {
+		if !validAuthIssuer(tc.issuer) || authIssuerOrigin(tc.issuer) != tc.origin {
+			t.Errorf("could not scope form redirects to %s", tc.origin)
+		}
+	}
+	for _, value := range []string{
+		"http://id.example.test", "https://user@id.example.test", "https://id.example.test;form-action",
+		"https://id.example.test%3B", "https://id.example.test?other=origin",
+	} {
+		if validAuthIssuer(value) {
+			t.Errorf("accepted unsafe issuer %q", value)
+		}
+	}
+}

@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.10.1
+
+Community sign-in allows the account-link form to redirect to the configured OpenID Connect issuer. The account page loads the shared stylesheet and supports Overlook alongside the other five apps.
+
 ## 0.10.0
 
 The navigation package validates local list URLs and preserves row anchors in detail links. Shared browser checks verify that returning to a list brings the intended row back into view.

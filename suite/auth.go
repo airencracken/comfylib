@@ -219,7 +219,7 @@ func (a *Auth) completeLink(w http.ResponseWriter, r *http.Request, flow authFlo
 	http.Redirect(w, r, "/auth/shared/manage", http.StatusSeeOther)
 }
 
-var manageTemplate = template.Must(template.New("shared").Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Community sign-in</title><link rel="stylesheet" href="{{.CSS}}"><main class="comfy-auth"><h1>Community sign-in</h1><p>Use your community account to sign in to <strong>{{.Name}}</strong>. Membership and permissions stay with each app.</p>{{if .Linked}}<p>Your community account is connected.</p><form method="post" action="/auth/shared/unlink"><input type="hidden" name="{{.Key}}" value="{{.Token}}"><button>Disconnect community account</button></form>{{else}}<p>Connect an existing local account. Your local password still works.</p><form method="post" action="/auth/shared/link"><input type="hidden" name="{{.Key}}" value="{{.Token}}"><button>Connect community account</button></form>{{end}}<p><a href="/account">Return to your account</a></p></main></html>`))
+var manageTemplate = template.Must(template.New("shared").Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Community sign-in</title><link rel="stylesheet" href="/static/comfyware/components.css"><main class="comfy-auth"><h1>Community sign-in</h1><p>Use your community account to sign in to <strong>{{.Name}}</strong>. Membership and permissions stay with each app.</p>{{if .Linked}}<p>Your community account is connected.</p><form method="post" action="/auth/shared/unlink"><input type="hidden" name="{{.Key}}" value="{{.Token}}"><button>Disconnect community account</button></form>{{else}}<p>Connect an existing local account. Your local password still works.</p><form method="post" action="/auth/shared/link"><input type="hidden" name="{{.Key}}" value="{{.Token}}"><button>Connect community account</button></form>{{end}}<p><a href="{{.ReturnURL}}">{{.ReturnLabel}}</a></p></main></html>`))
 
 func (a *Auth) manage(w http.ResponseWriter, r *http.Request) {
 	uid, _ := a.hooks.Current(r)
@@ -233,12 +233,19 @@ func (a *Auth) manage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key, csrf := a.hooks.CSRF(r)
+	returnURL, returnLabel := "/account", "Return to your account"
+	if a.config.App == "overlook" {
+		returnURL, returnLabel = "/", "Return to your dashboard"
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// The link form redirects the browser to the issuer. Keep this page's
+	// form-action allowlist specific to those two origins.
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; form-action 'self' "+authIssuerOrigin(a.config.Issuer)+"; base-uri 'none'; frame-ancestors 'none'")
 	_ = manageTemplate.Execute(w, struct {
-		Linked                bool
-		Key, Token, CSS, Name string
-	}{linked, key, csrf, a.styleURL(), (App{ID: a.config.App}).Name()})
+		Linked                                   bool
+		Key, Token, Name, ReturnURL, ReturnLabel string
+	}{linked, key, csrf, (App{ID: a.config.App}).Name(), returnURL, returnLabel})
 }
 func (a *Auth) unlink(w http.ResponseWriter, r *http.Request) {
 	if !a.validForm(w, r) {
@@ -260,22 +267,25 @@ func remoteAuthKey(remote string) string {
 	return remote
 }
 
-func (a *Auth) styleURL() string {
-	if a.config.App == "imvault" {
-		return "/static/css/comfy-components.css"
-	}
-	return "/static/comfy-components.css"
-}
-
 func validAuthConfig(c AuthConfig, p Provider, db *sql.DB, h AuthHooks) bool {
 	return c.App != "" && c.Issuer != "" && c.ClientID != "" && p != nil && db != nil && h.Current != nil && h.CSRF != nil && h.SignIn != nil && validAppURL(c.BaseURL)
 }
 func validAuthIssuer(raw string) bool {
 	u, e := url.Parse(raw)
-	if e != nil || !validAppURL(raw) {
+	if e != nil || !validAppURL(raw) || authIssuerOrigin(raw) == "" {
 		return false
 	}
 	return u.Scheme == "https" || u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost" || u.Hostname() == "::1"
+}
+
+func authIssuerOrigin(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" || strings.ContainsFunc(u.Host, func(c rune) bool {
+		return !strings.ContainsRune("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-:[]", c)
+	}) {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
 }
 
 func (a *Auth) requestKey(r *http.Request) string {

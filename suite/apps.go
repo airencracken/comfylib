@@ -22,7 +22,7 @@ type App struct {
 }
 
 func (a App) Name() string {
-	return map[string]string{"imvault": "Imvault", "songstead": "Songstead", "witmoot": "Witmoot", "folkweave": "Folkweave", "tidings": "Tidings"}[a.ID]
+	return map[string]string{"imvault": "Imvault", "songstead": "Songstead", "witmoot": "Witmoot", "folkweave": "Folkweave", "tidings": "Tidings", "overlook": "Overlook"}[a.ID]
 }
 
 // ParseApps accepts a small, explicit operator configuration. It never probes
@@ -40,8 +40,8 @@ func ParseApps(raw string) ([]App, error) {
 	if err := decoder.Decode(&apps); err != nil {
 		return nil, errors.New("app navigation needs a JSON array of id and url objects")
 	}
-	if apps == nil || decoder.Decode(new(any)) != io.EOF || len(apps) > 5 {
-		return nil, errors.New("app navigation needs at most five destinations")
+	if apps == nil || decoder.Decode(new(any)) != io.EOF || len(apps) > 6 {
+		return nil, errors.New("app navigation needs at most six destinations")
 	}
 	seen := map[string]bool{}
 	for _, app := range apps {

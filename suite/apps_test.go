@@ -39,11 +39,31 @@ func TestAppsRejectArbitrarySchemes(t *testing.T) {
 	}
 }
 
+func TestAppsCanListTheWholeSuite(t *testing.T) {
+	const raw = `[
+		{"id":"overlook","url":"https://overlook.example.org"},
+		{"id":"tidings","url":"https://tidings.example.org"},
+		{"id":"folkweave","url":"https://folkweave.example.org"},
+		{"id":"imvault","url":"https://imvault.example.org"},
+		{"id":"witmoot","url":"https://witmoot.example.org"},
+		{"id":"songstead","url":"https://songstead.example.org"}
+	]`
+	t.Setenv("OVERLOOK_APPS", raw)
+	apps, err := ParseApps(raw)
+	if err != nil || len(apps) != 6 || apps[0].Name() != "Overlook" {
+		t.Fatal(apps, err)
+	}
+	funcs, err := TemplateFuncs("OVERLOOK_")
+	if err != nil || len(funcs["suiteApps"].(func() []App)()) != 5 {
+		t.Fatal("expected the other five apps", err)
+	}
+}
+
 func FuzzParseApps(f *testing.F) {
 	f.Add(`[{"id":"tidings","url":"https://news.example.org"}]`)
 	f.Fuzz(func(t *testing.T, raw string) {
 		apps, err := ParseApps(raw)
-		if err == nil && len(apps) > 5 {
+		if err == nil && len(apps) > 6 {
 			t.Fatal("unbounded app configuration")
 		}
 	})

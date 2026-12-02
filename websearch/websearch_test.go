@@ -81,7 +81,8 @@ func TestAPISearchContracts(t *testing.T) {
 			}
 		}},
 		{"brave", "api.search.brave.com/res/v1/web/search", "GET", `{"web":{"results":` + hits + `}}`, brave, func(t *testing.T, r *http.Request) {
-			if r.URL.Query().Get("q") != query || r.Header.Get("X-Subscription-Token") != "brave-key" {
+			if r.URL.Query().Get("q") != query || r.URL.Query().Get("country") != "ALL" ||
+				r.Header.Get("X-Subscription-Token") != "brave-key" {
 				t.Fatal("wrong Brave query or authentication")
 			}
 		}},

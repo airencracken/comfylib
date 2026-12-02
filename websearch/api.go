@@ -100,7 +100,7 @@ func (p *Provider) request(ctx context.Context, query string) (*http.Request, er
 		}
 		return req, err
 	case brave:
-		values := url.Values{"q": {query}, "count": {strconv.Itoa(resultLimit)}, "result_filter": {"web"}}
+		values := url.Values{"q": {query}, "country": {"ALL"}, "count": {strconv.Itoa(resultLimit)}, "result_filter": {"web"}}
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.endpoint+"?"+values.Encode(), nil)
 		if err == nil {
 			req.Header.Set("X-Subscription-Token", p.key)

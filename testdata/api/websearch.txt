@@ -1,0 +1,23 @@
+package websearch // import "github.com/airencracken/comfylib/websearch"
+
+func BrowserAddress(id, custom string) (string, error)
+
+type BrowserProvider struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Address string `json:"address,omitempty"`
+}
+
+func BrowserProviders() []BrowserProvider
+
+type Provider struct {
+	// contains filtered or unexported fields
+}
+
+func NewBrave(key string) (*Provider, error)
+
+func NewKagi(key string) (*Provider, error)
+
+func NewSearXNG(endpoint, engine string) (*Provider, error)
+
+func (p *Provider) Search(ctx context.Context, query string) ([]string, error)

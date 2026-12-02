@@ -12,16 +12,19 @@ from common import project, TOOLS
 
 VERSION = re.compile(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z')
 APPS = ('folkweave','imvault','songstead','tidings','witmoot')
+COMPANION_APPS = ('overlook', 'comfysso')
 
 
 def catalog(path):
     value = json.loads(Path(path).read_text())
     if set(value) != {'schema','releases'} or value['schema'] != 1 or not isinstance(value['releases'],dict):
         raise ValueError('invalid release catalog schema')
-    if not set(APPS + ('comfylib','comfylib/oidc','arise')).issubset(value['releases']):
+    required = set(APPS + ('comfylib','comfylib/oidc','arise'))
+    if not required.issubset(value['releases']):
         raise ValueError('release catalog lacks suite versions')
+    supported = required.union(COMPANION_APPS)
     for name, version in value['releases'].items():
-        if name not in APPS + ('comfylib','comfylib/oidc','arise') or not isinstance(version,str) or not VERSION.fullmatch(version):
+        if name not in supported or not isinstance(version,str) or not VERSION.fullmatch(version):
             raise ValueError('invalid release catalog name or version')
     return value['releases']
 

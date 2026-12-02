@@ -85,6 +85,13 @@ class ReleaseTools(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path=Path(directory)/'catalog.json';path.write_text(json.dumps(valid))
             self.assertEqual(plan.catalog(path),valid['releases'])
+            expanded = valid['releases'] | {'overlook': '0.2.0', 'comfysso': '0.1.1'}
+            path.write_text(json.dumps(valid | {'releases': expanded}))
+            self.assertEqual(plan.catalog(path), expanded)
+            for invalid in ({'unrecognized': '1.2.3'}, {'overlook': '../0.2.0'}, {'comfysso': 1}):
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    path.write_text(json.dumps(valid | {'releases': expanded | invalid}))
+                    plan.catalog(path)
             for value in ['latest','v1.2.3','01.2.3','1.2.3\n','$(false)','1.2.3/../../x',None,17]:
                 bad=json.loads(json.dumps(valid));bad['releases']['tidings']=value;path.write_text(json.dumps(bad))
                 with self.subTest(value=value),self.assertRaises(ValueError):plan.catalog(path)

@@ -1,5 +1,10 @@
 # Release notes
 
+## 0.11.0
+
+- `websearch` provides shared browser search URLs and structured results from SearXNG, Brave Search, and Kagi. Brave searches cover all countries by default.
+- The coordinated release checker accepts Overlook and ComfySSO in the suite catalog.
+
 ## 0.10.1
 
 Community sign-in allows the account-link form to redirect to the configured OpenID Connect issuer. The account page loads the shared stylesheet and supports Overlook alongside the other five apps.

@@ -99,7 +99,7 @@ func TestAPISearchContracts(t *testing.T) {
 					t.Fatal(r.Method, r.URL, r.Header)
 				}
 				tc.assert(t, r)
-				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(tc.body))}, nil
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(tc.body))}, nil
 			})
 			got, err := tc.provider.Search(t.Context(), query)
 			want := []string{"https://example.com/rss?q=film", "http://example.org/pages"}
@@ -125,18 +125,23 @@ func TestAPIBoundsAndRedirects(t *testing.T) {
 		}
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body string
 		switch r.URL.Path {
 		case "/redirect":
 			http.Redirect(w, r, "/forbidden", http.StatusTemporaryRedirect)
+			return
 		case "/huge":
-			io.WriteString(w, strings.Repeat("x", maxResponse+1))
+			body = strings.Repeat("x", maxResponse+1)
 		case "/empty":
-			io.WriteString(w, `{"results":[]}`)
+			body = `{"results":[]}`
 		case "/invalid":
-			io.WriteString(w, `{"other":[]}`)
+			body = `{"other":[]}`
 		default:
 			t.Error("followed the provider redirect")
-			io.WriteString(w, `{"results":[]}`)
+			return
+		}
+		if _, err := io.WriteString(w, body); err != nil {
+			t.Error(err)
 		}
 	}))
 	defer server.Close()

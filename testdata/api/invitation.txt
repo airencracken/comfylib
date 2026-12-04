@@ -1,5 +1,14 @@
 package invitation // import "github.com/airencracken/comfylib/invitation"
 
+const (
+	DefaultLifetimeDays = 7
+	MaxLifetimeDays     = 3650
+)
+
+func ExpiresAt(now time.Time, days int) *time.Time
+
+func ParseLifetimeDays(raw string, minDays, maxDays int) (int, error)
+
 type State struct {
 	Revoked       bool
 	ExpiresAt     *time.Time

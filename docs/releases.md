@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.12.0
+
+- The `invitation` package defines a seven-day default, validates custom lifetimes and calculates expiry in UTC. Apps can allow no expiry or require a finite lifetime for delegated invitations.
+
 ## 0.11.0
 
 - `websearch` provides shared browser search URLs and structured results from SearXNG, Brave Search, and Kagi. Brave searches cover all countries by default.

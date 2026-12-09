@@ -21,19 +21,24 @@ Build with Go 1.26.11 or later on 1.26, or Go 1.27.4 or later on 1.27.
 | [`autobackup`](autobackup) | Schedules compressed private snapshots with bounded retention. |
 | [`brandimage`](brandimage) | Bounds uploaded PNG, JPEG and GIF branding images and converts them to PNG. |
 | [`clientip`](clientip) | Finds the client address and scheme behind trusted proxies. |
+| [`csp`](csp) | Builds a Content-Security-Policy per response by safely adding a source to a strict base policy. See [Content Security Policy](docs/csp.md). |
 | [`diagnostics`](diagnostics) | Checks service settings, public URL and last recorded verified backup. |
-| [`displaytime`](displaytime) | Validates and formats saved account timezones. See [display time](docs/display-time.md). |
+| [`displaytime`](displaytime) | Validates and formats saved account timezones, and reads `datetime-local` form values in them. See [display time](docs/display-time.md). |
+| [`health`](health) | Serves `/healthz` with a validated `Comfyware-Version` header and checks it with a hardened client. See [health checks](docs/health.md). |
 | [`invitation`](invitation) | Reports whether an invitation is open, revoked, expired or used up. |
 | [`keyfile`](keyfile) | Loads a key from its own file and creates it atomically on first use. |
 | [`navigation`](navigation) | Validates local return URLs and preserves list and detail anchors. |
 | [`memberprofile`](memberprofile) | Validates optional names, bios and profile links. |
 | [`oidc`](oidc) | Separate module: OpenID Connect sign-in for existing local accounts. |
 | [`password`](password) | Reads confirmed passwords from a hidden prompt, stdin or a private file. |
+| [`perftest`](perftest) | Fails scale tests on SQLite full table scans and on handler latency over a budget. See [performance tests](docs/performance-tests.md). |
+| [`plaintext`](plaintext) | Cleans one-line display text and multi-line notes of control and separator characters within a rune limit. See [plain text](docs/plain-text.md). |
 | [`privdrop`](privdrop) | Re-runs admin commands as the service account instead of root. |
 | [`problem`](problem) | Writes plain-language error pages inside the app's layout, or JSON for API requests. |
 | [`profileimage`](profileimage) | Bounds account pictures and makes still and animated versions. |
 | [`proxyconfig`](proxyconfig) | Prints a checked Caddy, nginx or Apache site configuration. |
 | [`proxyconfig/proxytest`](proxyconfig/proxytest) | Runs those configurations in real nginx and Apache servers. |
+| [`publicweb`](publicweb) | Validates public web addresses and dials only public IPs, against SSRF and DNS rebinding. See [public web addresses](docs/public-web.md). |
 | [`ratelimit`](ratelimit) | Bounded in-memory token buckets and fixed windows. |
 | [`reference`](reference) | Validates web addresses and prepares Witmoot discussion drafts. |
 | [`sandbox`](sandbox) | Confines a service and its children with Bubblewrap. |

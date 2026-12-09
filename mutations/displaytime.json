@@ -94,5 +94,53 @@
     "after": "if false {",
     "package": "./displaytime",
     "run": "^TestPreferenceEscapesDraftAndNativeCSRF$"
+  },
+  {
+    "name": "local times must be zero-padded datetime-local values",
+    "file": "displaytime/local.go",
+    "before": "if !localShape(value) {",
+    "after": "if len(value) > 19 {",
+    "package": "./displaytime",
+    "run": "^TestParseLocalRefusesAnythingButADatetimeLocalValue$"
+  },
+  {
+    "name": "local times refuse year zero",
+    "file": "displaytime/local.go",
+    "before": "wall.Year() < 1",
+    "after": "wall.Year() < 0",
+    "package": "./displaytime",
+    "run": "^TestParseLocalRefusesAnythingButADatetimeLocalValue$"
+  },
+  {
+    "name": "repeated wall times name the first occurrence",
+    "file": "displaytime/local.go",
+    "before": "(first.IsZero() || candidate.Before(first))",
+    "after": "(first.IsZero() || candidate.After(first))",
+    "package": "./displaytime",
+    "run": "^TestParseLocalResolvesDaylightSavingGapsForwardAndOverlapsToTheFirst$"
+  },
+  {
+    "name": "skipped wall times use the offset before the change",
+    "file": "displaytime/local.go",
+    "before": "_, before := wall.Add(-26 * time.Hour).In(location).Zone()",
+    "after": "_, before := wall.Add(26 * time.Hour).In(location).Zone()",
+    "package": "./displaytime",
+    "run": "^TestParseLocalResolvesDaylightSavingGapsForwardAndOverlapsToTheFirst$"
+  },
+  {
+    "name": "scheduled times must be after now",
+    "file": "displaytime/local.go",
+    "before": "if !at.After(now) {",
+    "after": "if at.Before(now) {",
+    "package": "./displaytime",
+    "run": "^TestParseFutureEnforcesTheFutureAndTheHorizon$"
+  },
+  {
+    "name": "scheduled times stay within the horizon",
+    "file": "displaytime/local.go",
+    "before": "if at.After(now.Add(horizon)) {",
+    "after": "if at.After(now.Add(2 * horizon)) {",
+    "package": "./displaytime",
+    "run": "^TestParseFutureEnforcesTheFutureAndTheHorizon$"
   }
 ]

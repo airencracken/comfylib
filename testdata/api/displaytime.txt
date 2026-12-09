@@ -2,6 +2,14 @@ package displaytime // import "github.com/airencracken/comfylib/displaytime"
 
 const MaxName = 64
 
+var (
+	ErrLocalTime = errors.New("enter a date and time such as 2026-12-24T18:00")
+
+	ErrNotFuture = errors.New("choose a time in the future")
+
+	ErrBeyondHorizon = errors.New("choose a time closer to today")
+)
+
 var ErrTimezone = errors.New("choose a timezone such as UTC or America/Los_Angeles")
 
 func ForgetMember(ctx context.Context, exec Executor, id int64) error
@@ -13,6 +21,10 @@ func Initialize(ctx context.Context, db *sql.DB) error
 func Parse(name string) (*time.Location, error)
 
 func ParseForm(values url.Values) (string, error)
+
+func ParseFuture(value string, location *time.Location, now time.Time, horizon time.Duration) (time.Time, error)
+
+func ParseLocal(value string, location *time.Location) (time.Time, error)
 
 func Read(ctx context.Context, db *sql.DB, id int64) (string, error)
 

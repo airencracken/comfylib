@@ -1,0 +1,18 @@
+[
+  {
+    "name": "restore rehearsal rejects a modified archive before extraction",
+    "file": "cmd/comfy-rehearse-restore/archive.go",
+    "before": "n != m.Bytes || hex.EncodeToString(hash.Sum(nil)) != m.SHA256",
+    "after": "n != m.Bytes || (hex.EncodeToString(hash.Sum(nil)) != m.SHA256 && m.SHA256 == \"\")",
+    "package": "./cmd/comfy-rehearse-restore",
+    "run": "^TestUnpackRejectsTampering$"
+  },
+  {
+    "name": "restore rehearsal rejects unexpected tar content beyond the member list",
+    "file": "cmd/comfy-rehearse-restore/archive.go",
+    "before": "if b != 0 {",
+    "after": "if b != 0 && unpacked.N == 0 {",
+    "package": "./cmd/comfy-rehearse-restore",
+    "run": "^TestUnpackRejectsTampering$"
+  }
+]

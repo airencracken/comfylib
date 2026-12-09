@@ -61,6 +61,9 @@ The report omits configuration values and paths. Add `--probe` before the
 app name to request `/healthz` at the configured public URL. Exit status
 1 means a check needs attention, and 2 indicates invalid usage.
 
+[Rehearse a restore](docs/restore-rehearsal.md) with `comfy-rehearse-restore`
+for Folkweave, Imvault, Songstead, Tidings, and Witmoot.
+
 ## Checks
 
 `make check` runs formatting, vet, cyclomatic complexity, golangci-lint, race

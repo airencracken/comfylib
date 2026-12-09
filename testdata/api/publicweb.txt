@@ -1,0 +1,37 @@
+package publicweb // import "github.com/airencracken/comfylib/publicweb"
+
+const MaxLength = 2048
+
+var (
+	ErrTooLong     = errors.New("the web address is too long")
+	ErrInvalid     = errors.New("use an HTTP or HTTPS web address, such as https://example.com/feed")
+	ErrCredentials = errors.New("use a web address without a username or password")
+	ErrPort        = errors.New("only web ports 80 and 443 are supported")
+	ErrHost        = errors.New("use the address of a public website, not a local or internal name")
+	ErrPrivate     = errors.New("use the address of a public website, not a private or local network address")
+)
+
+var ErrNoAddress = errors.New("the website's name did not resolve to any address")
+
+func CheckHost(host string) error
+
+func CheckRedirect(limit int) func(*http.Request, []*http.Request) error
+
+func Parse(raw string) (*url.URL, error)
+
+func PublicAddr(ip netip.Addr) bool
+
+func String(raw string) (string, error)
+
+type Dialer struct {
+	Resolver Resolver
+
+	Timeout time.Duration
+	// contains filtered or unexported fields
+}
+
+func (d *Dialer) DialContext(ctx context.Context, network, address string) (net.Conn, error)
+
+type Resolver interface {
+	LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error)
+}

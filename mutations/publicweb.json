@@ -1,0 +1,122 @@
+[
+  {
+    "name": "public web addresses refuse private IP literals",
+    "file": "publicweb/publicweb.go",
+    "before": "if ip.Zone() != \"\" || !PublicAddr(ip) {",
+    "after": "if ip.Zone() != \"\" {",
+    "package": "./publicweb",
+    "run": "^TestParseRefusesWhatCannotBeAPublicWebAddress$"
+  },
+  {
+    "name": "public web hosts refuse numeric IPv4 spellings",
+    "file": "publicweb/publicweb.go",
+    "before": "if last := labels[len(labels)-1]; numeric(last) {",
+    "after": "if last := labels[len(labels)-1]; false && numeric(last) {",
+    "package": "./publicweb",
+    "run": "^TestParseRefusesWhatCannotBeAPublicWebAddress$"
+  },
+  {
+    "name": "public web hosts need a dot",
+    "file": "publicweb/publicweb.go",
+    "before": "if len(name) > 253 || !strings.Contains(name, \".\") {",
+    "after": "if len(name) > 253 {",
+    "package": "./publicweb",
+    "run": "^TestParseRefusesWhatCannotBeAPublicWebAddress$"
+  },
+  {
+    "name": "public web hosts refuse local suffixes",
+    "file": "publicweb/publicweb.go",
+    "before": "if name == suffix || strings.HasSuffix(name, \".\"+suffix) {",
+    "after": "if name == suffix {",
+    "package": "./publicweb",
+    "run": "^TestParseRefusesWhatCannotBeAPublicWebAddress$"
+  },
+  {
+    "name": "public web addresses use ports 80 and 443",
+    "file": "publicweb/publicweb.go",
+    "before": "if port := u.Port(); port != \"\" && port != \"80\" && port != \"443\" ||",
+    "after": "if port := u.Port(); port == \"22\" ||",
+    "package": "./publicweb",
+    "run": "^TestParseRefusesWhatCannotBeAPublicWebAddress$"
+  },
+  {
+    "name": "public web addresses refuse credentials",
+    "file": "publicweb/publicweb.go",
+    "before": "if u.User != nil {\n\t\treturn ErrCredentials",
+    "after": "if false {\n\t\treturn ErrCredentials",
+    "package": "./publicweb",
+    "run": "^TestParseRefusesWhatCannotBeAPublicWebAddress$"
+  },
+  {
+    "name": "public web addresses refuse control characters and spaces",
+    "file": "publicweb/publicweb.go",
+    "before": "strings.IndexFunc(raw, unwanted) >= 0",
+    "after": "false",
+    "package": "./publicweb",
+    "run": "^TestParseRefusesWhatCannotBeAPublicWebAddress$"
+  },
+  {
+    "name": "public IPv6 must be global unicast",
+    "file": "publicweb/publicweb.go",
+    "before": "if ip.Is6() && !globalIPv6.Contains(ip) {",
+    "after": "if false {",
+    "package": "./publicweb",
+    "run": "^TestPublicAddr$"
+  },
+  {
+    "name": "carrier-grade NAT space is not public",
+    "file": "publicweb/publicweb.go",
+    "before": "\"0.0.0.0/8\", \"100.64.0.0/10\",",
+    "after": "\"0.0.0.0/8\",",
+    "package": "./publicweb",
+    "run": "^TestPublicAddr$"
+  },
+  {
+    "name": "IPv4-mapped addresses are judged as IPv4",
+    "file": "publicweb/publicweb.go",
+    "before": "ip = ip.Unmap()",
+    "after": "ip = ip.WithZone(\"\")",
+    "package": "./publicweb",
+    "run": "^TestPublicAddr$"
+  },
+  {
+    "name": "the dialer refuses a name with any private answer",
+    "file": "publicweb/dialer.go",
+    "before": "if ip.Zone() != \"\" || !public(ip) {",
+    "after": "if ip.Zone() != \"\" || !public(ips[0]) {",
+    "package": "./publicweb",
+    "run": "^TestDialerRefusesPrivateAnswersAndRebinding$"
+  },
+  {
+    "name": "the dialer connects only to ports 80 and 443",
+    "file": "publicweb/dialer.go",
+    "before": "if port != \"80\" && port != \"443\" {\n\t\treturn nil, ErrPort",
+    "after": "if false {\n\t\treturn nil, ErrPort",
+    "package": "./publicweb",
+    "run": "^TestDialerRefusesPrivateAnswersAndRebinding$"
+  },
+  {
+    "name": "the dialer checks a name before resolving it",
+    "file": "publicweb/dialer.go",
+    "before": "if err := CheckHost(host); err != nil {",
+    "after": "if err := CheckHost(\"example.com\"); err != nil {",
+    "package": "./publicweb",
+    "run": "^TestDialerRefusesPrivateAnswersAndRebinding$"
+  },
+  {
+    "name": "redirects are checked as public web addresses",
+    "file": "publicweb/dialer.go",
+    "before": "_, err := Parse(req.URL.String())\n\t\treturn err",
+    "after": "return nil",
+    "package": "./publicweb",
+    "run": "^TestCheckRedirectLimits$"
+  },
+  {
+    "name": "redirects stop at the limit",
+    "file": "publicweb/dialer.go",
+    "before": "if len(via) > limit {",
+    "after": "if len(via) > limit+1 {",
+    "package": "./publicweb",
+    "run": "^TestCheckRedirectLimits$"
+  }
+]

@@ -153,3 +153,23 @@ main:has(> .comfy-admin-dashboard) { box-sizing: border-box; display: block; wid
 .comfy-timezone p { margin: 0; }
 .comfy-timezone-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 .comfy-timezone [hidden] { display: none !important; }
+/* Collage cover (ui.Collage). The newest tile leads at full height and the rest
+   stack beside it. Gaps take the panel colour so the tiles read as one cover.
+   Set --comfy-collage-ratio, or position the collage, from the app; add
+   comfy-collage-host to the card so hovering it lifts the cover. */
+.comfy-collage { --comfy-collage-ratio: 4 / 3; --comfy-collage-gap: 3px; position: relative; display: grid; gap: var(--comfy-collage-gap); aspect-ratio: var(--comfy-collage-ratio); overflow: hidden; background: var(--comfy-raised); }
+.comfy-collage-tile { display: block; min-inline-size: 0; min-block-size: 0; overflow: hidden; background: color-mix(in srgb, var(--comfy-text) 9%, var(--comfy-surface)); }
+.comfy-collage img { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; }
+.comfy-collage[data-tiles="2"] { grid-template-columns: 3fr 2fr; }
+.comfy-collage[data-tiles="3"] { grid-template: repeat(2, minmax(0, 1fr)) / 2fr 1fr; }
+.comfy-collage[data-tiles="4"] { grid-template: repeat(3, minmax(0, 1fr)) / 2fr 1fr; }
+.comfy-collage[data-tiles="3"] .comfy-collage-tile:first-child { grid-row: span 2; }
+.comfy-collage[data-tiles="4"] .comfy-collage-tile:first-child { grid-row: span 3; }
+.comfy-collage-more { position: absolute; inset-block-end: .45rem; inset-inline-end: .45rem; padding: .1rem .5rem; border-radius: 999px; background: rgb(10 12 16 / .68); color: white; font-size: .78rem; font-weight: 650; font-variant-numeric: tabular-nums; backdrop-filter: blur(4px); }
+.comfy-collage-blank { place-items: center; background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--comfy-accent) 10%, var(--comfy-raised)), transparent 70%), color-mix(in srgb, var(--comfy-text) 7%, var(--comfy-raised)); color: var(--comfy-muted); font-size: var(--comfy-text-sm); }
+@media (max-width: 30rem) { .comfy-collage { --comfy-collage-ratio: 16 / 9; } }
+@media (prefers-reduced-motion: no-preference) {
+  .comfy-collage img { transition: transform .35s ease, filter .35s ease; }
+  .comfy-collage-host:hover .comfy-collage img, .comfy-collage-host:focus-within .comfy-collage img { transform: scale(1.035); filter: saturate(1.08); }
+}
+@media print { .comfy-collage-more, .comfy-collage-blank span { display: none; } }

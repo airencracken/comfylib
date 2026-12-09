@@ -110,5 +110,45 @@
     "after": "value /= 1000",
     "package": "./ui",
     "run": "^TestSizeUsesBinaryUnits$"
+  },
+  {
+    "name": "collage caps its tiles",
+    "file": "ui/collage.go",
+    "before": "\tif len(tiles) > CollageMaxTiles {\n\t\ttiles = tiles[:CollageMaxTiles]\n\t}\n\tc := ",
+    "after": "\tc := ",
+    "package": "./ui",
+    "run": "^TestNewCollagePairsTilesWithCounts$"
+  },
+  {
+    "name": "collage extras never go negative",
+    "file": "ui/collage.go",
+    "before": "More: max(visible-len(tiles), 0)}",
+    "after": "More: visible-len(tiles)}",
+    "package": "./ui",
+    "run": "^TestNewCollagePairsTilesWithCounts$"
+  },
+  {
+    "name": "collections without thumbnails are not called empty",
+    "file": "ui/collage.go",
+    "before": "if visible <= 0 && len(tiles) == 0 {",
+    "after": "if len(tiles) == 0 {",
+    "package": "./ui",
+    "run": "^TestCollageMarkup$"
+  },
+  {
+    "name": "collage hides negative badges",
+    "file": "ui/collage.go",
+    "before": "{{if gt .More 0}}",
+    "after": "{{if .More}}",
+    "package": "./ui",
+    "run": "^TestCollageEscapesAdversarialInput$"
+  },
+  {
+    "name": "collage stays decorative",
+    "file": "ui/collage.go",
+    "before": "data-tiles=\"{{len .Tiles}}\" aria-hidden=\"true\">",
+    "after": "data-tiles=\"{{len .Tiles}}\">",
+    "package": "./ui",
+    "run": "^TestCollageInvariants$"
   }
 ]

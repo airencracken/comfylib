@@ -19,13 +19,18 @@ import (
 	"github.com/airencracken/comfylib/autobackup"
 )
 
-func main() {
+func main() { os.Exit(exitCode()) }
+
+// exitCode runs the rehearsal and returns the process status, so deferred
+// cleanup finishes before main exits.
+func exitCode() int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, os.Args[1:], os.Stdout, os.Stderr); err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return 1
 	}
+	return 0
 }
 
 type options struct {
@@ -118,7 +123,7 @@ func rehearse(ctx context.Context, opts options, diagnostics io.Writer) (err err
 		return err
 	}
 	target := filepath.Join(dir, "restored")
-	command := exec.CommandContext(ctx, program, args...)
+	command := exec.CommandContext(ctx, program, args...) // #nosec G702 -- the operator names the binary; arguments are a vector, never a shell.
 	command.Dir = dir
 	command.Env = []string{"PATH=" + os.Getenv("PATH"), "TMPDIR=" + dir,
 		"FOLKWEAVE_DATA_DIR=" + target, "IMVAULT_DATA_DIR=" + target, "SONGSTEAD_DATA_DIR=" + target,

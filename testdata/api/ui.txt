@@ -1,5 +1,7 @@
 package ui // import "github.com/airencracken/comfylib/ui"
 
+const CollageMaxTiles = 4
+
 var ErrUnknownPalette = errors.New("unknown palette")
 
 func Assets() fs.FS
@@ -9,6 +11,18 @@ func PaletteAttrs(siteDefault Palette) template.HTMLAttr
 func Size(bytes int64) string
 
 func ThemePicker(withPalettes bool) template.HTML
+
+type Collage struct {
+	Tiles []string
+
+	More int
+
+	Empty string
+}
+
+func NewCollage(tiles []string, visible int, emptyLabel string) Collage
+
+func (c Collage) HTML() template.HTML
 
 type Palette string
 

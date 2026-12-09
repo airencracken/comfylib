@@ -39,7 +39,7 @@ linters:
       # execute bit; and integration tests request their own loopback servers.
       - path: _test\.go
         linters: [gosec]
-        text: "G404|G306|G704"
+        text: "G404|G306|G704|G302"
 
 formatters:
   enable:

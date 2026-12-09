@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.14.0
+
+- `ui.Collage` renders a cover of up to four thumbnails for an album or other collection: the newest leads at full height, the rest stack beside it, and a "+N" badge counts what the cover leaves out. An empty collection gets a placeholder. The styles live in `components.css`. See [collages](collage.md).
+
 ## 0.13.0
 
 - `comfy-rehearse-restore` verifies backups for Folkweave, Imvault, Songstead, Tidings, and Witmoot. It restores and migrates a private temporary copy using the application binary and removes the copy after checking it.

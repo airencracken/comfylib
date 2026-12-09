@@ -162,7 +162,7 @@ type rehearsalReader struct {
 }
 
 func (r rehearsalReader) Read(p []byte) (int, error) {
-	if err := r.Context.Err(); err != nil {
+	if err := r.Err(); err != nil {
 		return 0, err
 	}
 	return r.Reader.Read(p)

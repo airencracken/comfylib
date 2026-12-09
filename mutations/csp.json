@@ -1,0 +1,90 @@
+[
+  {
+    "name": "CSP sources are checked before they are added",
+    "file": "csp/csp.go",
+    "before": "if !allowedSource(name, source) {",
+    "after": "if !allowedSource(name, source) && false {",
+    "package": "./csp",
+    "run": "^TestWithRefusesUnsafeSourcesAndDirectives$"
+  },
+  {
+    "name": "CSP data and blob sources only for images, media and fonts",
+    "file": "csp/csp.go",
+    "before": "return directive == \"img-src\" || directive == \"media-src\" || directive == \"font-src\"",
+    "after": "return true",
+    "package": "./csp",
+    "run": "^TestWithRefusesUnsafeSourcesAndDirectives$"
+  },
+  {
+    "name": "CSP nonces only for scripts and styles",
+    "file": "csp/csp.go",
+    "before": "return quotedBase64(source) &&",
+    "after": "return quotedBase64(source) ||",
+    "package": "./csp",
+    "run": "^TestWithRefusesUnsafeSourcesAndDirectives$"
+  },
+  {
+    "name": "CSP host sources are plain lowercase hosts",
+    "file": "csp/csp.go",
+    "before": "only(host, lower+digits+\"-._\")",
+    "after": "!strings.ContainsAny(host, \";, \")",
+    "package": "./csp",
+    "run": "^TestWithRefusesUnsafeSourcesAndDirectives$"
+  },
+  {
+    "name": "a missing CSP directive starts from its fallback",
+    "file": "csp/csp.go",
+    "before": "start, ok := p.inherited(name)",
+    "after": "start, ok := []string(nil), true",
+    "package": "./csp",
+    "run": "^TestWithStartsFromTheFallbackAndOnlyWidens$"
+  },
+  {
+    "name": "CSP never narrows an unrestricted directive",
+    "file": "csp/csp.go",
+    "before": "if !ok {\n\t\t\t// Nothing restricts",
+    "after": "if !ok && false {\n\t\t\t// Nothing restricts",
+    "package": "./csp",
+    "run": "^TestWithRefusesUnsafeSourcesAndDirectives$"
+  },
+  {
+    "name": "adding a CSP source removes 'none'",
+    "file": "csp/csp.go",
+    "before": "current = slices.DeleteFunc(current, func(s string) bool { return strings.EqualFold(s, \"'none'\") })",
+    "after": "current = slices.Clone(current)",
+    "package": "./csp",
+    "run": "^TestWithStartsFromTheFallbackAndOnlyWidens$"
+  },
+  {
+    "name": "CSP With leaves the base policy unchanged",
+    "file": "csp/csp.go",
+    "before": "sources: append([]string(nil), d.sources...)})",
+    "after": "sources: d.sources})",
+    "package": "./csp",
+    "run": "^TestWithStartsFromTheFallbackAndOnlyWidens$"
+  },
+  {
+    "name": "CSP policies refuse repeated directives",
+    "file": "csp/csp.go",
+    "before": "if !directiveName(name) || seen[name] {",
+    "after": "if !directiveName(name) {",
+    "package": "./csp",
+    "run": "^TestParseRefusesMalformedPolicies$"
+  },
+  {
+    "name": "CSP policy values cannot split the header",
+    "file": "csp/csp.go",
+    "before": "if !token(field) {",
+    "after": "if !token(field) && false {",
+    "package": "./csp",
+    "run": "^TestParseRefusesMalformedPolicies$"
+  },
+  {
+    "name": "CSP origins refuse credentials",
+    "file": "csp/csp.go",
+    "before": "if err != nil || u.Opaque != \"\" || u.User != nil {",
+    "after": "if err != nil || u.Opaque != \"\" {",
+    "package": "./csp",
+    "run": "^TestOrigin$"
+  }
+]

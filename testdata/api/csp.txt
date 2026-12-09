@@ -1,0 +1,31 @@
+package csp // import "github.com/airencracken/comfylib/csp"
+
+const Header = "Content-Security-Policy"
+
+var (
+	ErrPolicy = errors.New("csp: malformed policy")
+
+	ErrDirective = errors.New("csp: this directive cannot be extended")
+
+	ErrSource = errors.New("csp: unsafe or malformed source")
+)
+
+func Origin(raw string) (string, error)
+
+type Policy struct {
+	// contains filtered or unexported fields
+}
+
+func MustParse(policy string) Policy
+
+func Parse(policy string) (Policy, error)
+
+func (p Policy) MustWith(name string, sources ...string) Policy
+
+func (p Policy) Set(h http.Header)
+
+func (p Policy) Sources(name string) ([]string, bool)
+
+func (p Policy) String() string
+
+func (p Policy) With(name string, sources ...string) (Policy, error)

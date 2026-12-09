@@ -1,0 +1,266 @@
+[
+  {
+    "name": "scopes refuse undeclared names",
+    "file": "apiscope/scope.go",
+    "before": "\t\ti, ok := s.index[name]\n\t\tif !ok {",
+    "after": "\t\ti, ok := s.index[name]\n\t\tif !ok && false {",
+    "package": "./apiscope",
+    "run": "^TestParseRefusesAdversarialInput$"
+  },
+  {
+    "name": "scope lists refuse empty elements",
+    "file": "apiscope/scope.go",
+    "before": "\t\tif name == \"\" {",
+    "after": "\t\tif name == \"\" && false {",
+    "package": "./apiscope",
+    "run": "^TestParseRefusesAdversarialInput$"
+  },
+  {
+    "name": "scope lists are length capped",
+    "file": "apiscope/scope.go",
+    "before": "if len(raw) > maxParseLen {",
+    "after": "if false {",
+    "package": "./apiscope",
+    "run": "^TestParseRefusesAdversarialInput$"
+  },
+  {
+    "name": "scope lists refuse an empty list",
+    "file": "apiscope/scope.go",
+    "before": "\tif raw == \"\" {\n\t\treturn Grant{}, ErrNoScopes",
+    "after": "\tif false {\n\t\treturn Grant{}, ErrNoScopes",
+    "package": "./apiscope",
+    "run": "^TestParseRefusesAdversarialInput$"
+  },
+  {
+    "name": "declarations refuse duplicate names",
+    "file": "apiscope/scope.go",
+    "before": "if _, dup := set.index[scope.Name]; dup {",
+    "after": "if _, dup := set.index[scope.Name]; false && dup {",
+    "package": "./apiscope",
+    "run": "^TestDeclareRefusesInvalidSets$"
+  },
+  {
+    "name": "declarations require labels",
+    "file": "apiscope/scope.go",
+    "before": "strings.TrimSpace(scope.Label) == \"\" ||",
+    "after": "",
+    "package": "./apiscope",
+    "run": "^TestDeclareRefusesInvalidSets$"
+  },
+  {
+    "name": "scope names are lowercase",
+    "file": "apiscope/scope.go",
+    "before": "name[0] < 'a' || name[0] > 'z'",
+    "after": "name[0] < 'A' || name[0] > 'z'",
+    "package": "./apiscope",
+    "run": "^TestValidName$"
+  },
+  {
+    "name": "grants check the scope bit",
+    "file": "apiscope/scope.go",
+    "before": "return ok && g.bits&(1<<uint(i)) != 0",
+    "after": "return ok && i >= 0",
+    "package": "./apiscope",
+    "run": "^TestMissingScopeGets403InsufficientScope$"
+  },
+  {
+    "name": "grants from different sets never cover",
+    "file": "apiscope/scope.go",
+    "before": "return g.set == other.set && g.bits&other.bits == other.bits",
+    "after": "return g.bits&other.bits == other.bits",
+    "package": "./apiscope",
+    "run": "^TestGrantsFromDifferentSetsNeverMatch$"
+  },
+  {
+    "name": "canonical form is sorted",
+    "file": "apiscope/scope.go",
+    "before": "\tsort.Strings(names)\n\treturn names",
+    "after": "\tsort.Sort(sort.Reverse(sort.StringSlice(names)))\n\treturn names",
+    "package": "./apiscope",
+    "run": "^TestCanonicalFormIgnoresDeclarationOrder$"
+  },
+  {
+    "name": "bearer refuses repeated authorization headers",
+    "file": "apiscope/bearer.go",
+    "before": "\tif len(values) > 1 {\n\t\treturn \"\", ErrMalformedToken",
+    "after": "\tif false {\n\t\treturn \"\", ErrMalformedToken",
+    "package": "./apiscope",
+    "run": "^TestBearerRefusesMalformedHeaders$"
+  },
+  {
+    "name": "bearer refuses repeated alternate headers",
+    "file": "apiscope/bearer.go",
+    "before": "\t\tcase len(values) > 1:",
+    "after": "\t\tcase false:",
+    "package": "./apiscope",
+    "run": "^TestBearerRefusesMalformedHeaders$"
+  },
+  {
+    "name": "bearer refuses a token in both headers",
+    "file": "apiscope/bearer.go",
+    "before": "case fromAuth != \"\" && fromHeader != \"\":",
+    "after": "case false:",
+    "package": "./apiscope",
+    "run": "^TestBearerRefusesMalformedHeaders$"
+  },
+  {
+    "name": "bearer applies the app's shape",
+    "file": "apiscope/bearer.go",
+    "before": "(b.Shape != nil && !b.Shape(presented))",
+    "after": "false",
+    "package": "./apiscope",
+    "run": "^TestBearerRefusesMalformedHeaders$"
+  },
+  {
+    "name": "bearer caps token length",
+    "file": "apiscope/bearer.go",
+    "before": "if value == \"\" || len(value) > MaxTokenLen {",
+    "after": "if value == \"\" {",
+    "package": "./apiscope",
+    "run": "^TestBearerRefusesMalformedHeaders$"
+  },
+  {
+    "name": "bearer requires token68 characters",
+    "file": "apiscope/bearer.go",
+    "before": "\t\tdefault:\n\t\t\treturn false",
+    "after": "\t\tdefault:",
+    "package": "./apiscope",
+    "run": "^TestBearerRefusesMalformedHeaders$"
+  },
+  {
+    "name": "bearer ignores other schemes",
+    "file": "apiscope/bearer.go",
+    "before": "if !strings.EqualFold(scheme, \"Bearer\") {",
+    "after": "if scheme == \"\" {",
+    "package": "./apiscope",
+    "run": "^TestBearerAbsentTokens$"
+  },
+  {
+    "name": "routes refuse requests without a key",
+    "file": "apiscope/router.go",
+    "before": "if !grant.Valid() || grant.set != rt.Set {",
+    "after": "if grant.set != rt.Set && grant.Valid() {",
+    "package": "./apiscope",
+    "run": "^TestMissingKeyGets401WithChallenge$"
+  },
+  {
+    "name": "routes refuse grants from another set",
+    "file": "apiscope/router.go",
+    "before": "if !grant.Valid() || grant.set != rt.Set {",
+    "after": "if !grant.Valid() {",
+    "package": "./apiscope",
+    "run": "^TestGrantFromAnotherSetIsNotAKey$"
+  },
+  {
+    "name": "routes refuse keys lacking the scope",
+    "file": "apiscope/router.go",
+    "before": "\t\tif !grant.Has(scope) {",
+    "after": "\t\tif false {",
+    "package": "./apiscope",
+    "run": "^TestMissingScopeGets403InsufficientScope$"
+  },
+  {
+    "name": "rejected keys get invalid_token",
+    "file": "apiscope/router.go",
+    "before": "if rt.Bearer.Presented(r) {",
+    "after": "if false {",
+    "package": "./apiscope",
+    "run": "^TestRejectedKeyGetsInvalidToken$"
+  },
+  {
+    "name": "refusals are not cached",
+    "file": "apiscope/router.go",
+    "before": "w.Header().Set(\"Cache-Control\", \"no-store\")",
+    "after": "",
+    "package": "./apiscope",
+    "run": "^TestMissingKeyGets401WithChallenge$"
+  },
+  {
+    "name": "custom refusals keep the challenge",
+    "file": "apiscope/router.go",
+    "before": "\tw.Header().Set(\"WWW-Authenticate\", Challenge(rt.Realm, refusal.Code, refusal.Scope))\n",
+    "after": "",
+    "package": "./apiscope",
+    "run": "^TestCustomRefusalBody$"
+  },
+  {
+    "name": "routes need a declared scope",
+    "file": "apiscope/router.go",
+    "before": "\tif _, ok := rt.Set.Lookup(scope); !ok {\n\t\tpanic(fmt.Sprintf(\"apiscope: scope %q is not declared\"",
+    "after": "\tif _, ok := rt.Set.Lookup(scope); false && !ok {\n\t\tpanic(fmt.Sprintf(\"apiscope: scope %q is not declared\"",
+    "package": "./apiscope",
+    "run": "^TestHandleRefusesUnscopedOrMisplacedRoutes$"
+  },
+  {
+    "name": "routes stay under the prefix",
+    "file": "apiscope/router.go",
+    "before": "!strings.HasPrefix(path, rt.Prefix)",
+    "after": "false",
+    "package": "./apiscope",
+    "run": "^TestHandleRefusesUnscopedOrMisplacedRoutes$"
+  },
+  {
+    "name": "routes name a method",
+    "file": "apiscope/router.go",
+    "before": "if !ok || !validMethod(method)",
+    "after": "if !ok",
+    "package": "./apiscope",
+    "run": "^TestHandleRefusesUnscopedOrMisplacedRoutes$"
+  },
+  {
+    "name": "challenges drop control characters",
+    "file": "apiscope/router.go",
+    "before": "case c == '\\t' || (c >= 0x20 && c < 0x7f):",
+    "after": "default:",
+    "package": "./apiscope",
+    "run": "^TestChallengeCannotBeSplit$"
+  },
+  {
+    "name": "challenges escape quotes",
+    "file": "apiscope/router.go",
+    "before": "case c == '\"' || c == '\\\\':",
+    "after": "case false:",
+    "package": "./apiscope",
+    "run": "^TestChallengeCannotBeSplit$"
+  },
+  {
+    "name": "coverage checks the refused scope name",
+    "file": "apiscope/apiscopetest/apiscopetest.go",
+    "before": "&&\n\t\tstrings.Contains(challenge, `scope=\"`+scope+`\"`)",
+    "after": "",
+    "package": "./apiscope",
+    "run": "^TestCoverageCatchesAWrongScope$"
+  },
+  {
+    "name": "coverage checks requests without a key",
+    "file": "apiscope/apiscopetest/apiscopetest.go",
+    "before": "\tif !challenged {",
+    "after": "\tif !challenged && false {",
+    "package": "./apiscope",
+    "run": "^TestCoverageCatchesARouteThatIgnoresItsScope$"
+  },
+  {
+    "name": "coverage checks keys lacking the scope",
+    "file": "apiscope/apiscopetest/apiscopetest.go",
+    "before": "\tif !refused {",
+    "after": "\tif !refused && false {",
+    "package": "./apiscope",
+    "run": "^TestCoverageCatchesARouteThatIgnoresItsScope$"
+  },
+  {
+    "name": "coverage refuses an empty router",
+    "file": "apiscope/apiscopetest/apiscopetest.go",
+    "before": "\tif len(routes) == 0 {",
+    "after": "\tif false {",
+    "package": "./apiscope",
+    "run": "^TestCoverageNeedsRoutes$"
+  },
+  {
+    "name": "declared catches unscoped API routes",
+    "file": "apiscope/apiscopetest/apiscopetest.go",
+    "before": "strings.HasPrefix(path, router.Prefix) && !known[pattern]",
+    "after": "false && path != \"\" && !known[pattern]",
+    "package": "./apiscope",
+    "run": "^TestDeclaredCatchesUnscopedRoutes$"
+  }
+]

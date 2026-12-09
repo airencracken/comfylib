@@ -16,6 +16,8 @@ Build with Go 1.26.11 or later on 1.26, or Go 1.27.4 or later on 1.27.
 | [`admin`](admin) | Renders the owner metrics dashboard and one account's sign-in state. Apps supply queries and access checks. |
 | [`analytics`](analytics) | Counts requests, response times and security events per day and route. See [site health metrics](docs/analytics.md). |
 | [`analytics/analyticstest`](analytics/analyticstest) | Checks the analytics storage against an app's SQLite driver. |
+| [`apiscope`](apiscope) | Declares API key scopes, reads bearer tokens and requires one scope per API route, with RFC 6750 refusals. See [API key scopes](docs/api-scopes.md). |
+| [`apiscope/apiscopetest`](apiscope/apiscopetest) | Proves from an app's route tests that every API route declares and enforces a scope. |
 | [`autobackup`](autobackup) | Schedules compressed private snapshots with bounded retention. |
 | [`brandimage`](brandimage) | Bounds uploaded PNG, JPEG and GIF branding images and converts them to PNG. |
 | [`clientip`](clientip) | Finds the client address and scheme behind trusted proxies. |

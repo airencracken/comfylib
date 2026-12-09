@@ -1,5 +1,9 @@
 # Release notes
 
+## Unreleased
+
+- `apiscope` gives every app the same API key scopes. An app declares its scopes once with labels and descriptions for keys pages, stores each key's scopes in one canonical form, and registers each API route with the scope it needs. Requests without a valid key get 401, and keys lacking the scope get 403 with `error="insufficient_scope"`, as RFC 6750 describes. `Bearer` reads tokens in the header shapes Imvault, Tidings and Overlook already accept. `apiscopetest` checks from an app's route tests that every API route declares and enforces its scope. See [API key scopes](api-scopes.md).
+
 ## 0.14.0
 
 - `ui.Collage` renders a cover of up to four thumbnails for an album or other collection: the newest leads at full height, the rest stack beside it, and a "+N" badge counts what the cover leaves out. An empty collection gets a placeholder. The styles live in `components.css`. See [collages](collage.md).

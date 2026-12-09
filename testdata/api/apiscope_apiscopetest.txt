@@ -1,0 +1,11 @@
+package apiscopetest // import "github.com/airencracken/comfylib/apiscope/apiscopetest"
+
+const ProbeValue = "apiscope-probe"
+
+func Coverage(t testing.TB, router *apiscope.Router, probe Probe)
+
+func Declared(t testing.TB, router *apiscope.Router, patterns []string)
+
+func Path(route apiscope.Route) string
+
+type Probe func(t testing.TB, method, path string, grant apiscope.Grant) *http.Response

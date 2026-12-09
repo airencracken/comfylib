@@ -1,0 +1,138 @@
+package apiscope // import "github.com/airencracken/comfylib/apiscope"
+
+const (
+	MaxScopes = 64
+
+	MaxNameLen = 32
+)
+
+const MaxTokenLen = 512
+
+var (
+	ErrNoToken = errors.New("no bearer token")
+
+	ErrMalformedToken = errors.New("malformed bearer token")
+)
+
+var (
+	ErrUnknownScope = errors.New("unknown scope")
+
+	ErrNoScopes = errors.New("no scopes")
+
+	ErrMalformed = errors.New("malformed scope list")
+)
+
+func Challenge(realm, code, scope string) string
+
+func Prefixed(scheme string) func(string) bool
+
+func ValidName(name string) bool
+
+func WithGrant(ctx context.Context, g Grant) context.Context
+
+type Bearer struct {
+	Header string
+
+	Shape func(string) bool
+}
+
+func (b Bearer) Presented(r *http.Request) bool
+
+func (b Bearer) Token(r *http.Request) (string, error)
+
+type Grant struct {
+	// contains filtered or unexported fields
+}
+
+func GrantFrom(ctx context.Context) Grant
+
+func (g Grant) Covers(other Grant) bool
+
+func (g Grant) Empty() bool
+
+func (g Grant) Equal(other Grant) bool
+
+func (g Grant) Has(name string) bool
+
+func (g Grant) Labels() string
+
+func (g Grant) Names() []string
+
+func (g Grant) Scopes() []Scope
+
+func (g Grant) String() string
+
+func (g Grant) Valid() bool
+
+func (g Grant) Without(names ...string) Grant
+
+type Refusal struct {
+	Status int
+
+	Code string
+
+	Scope string
+
+	Message string
+}
+
+type Route struct {
+	Method string
+	Path   string
+	Scope  string
+}
+
+func (r Route) Pattern() string
+
+type Router struct {
+	Set *Set
+
+	Prefix string
+
+	Realm string
+
+	Bearer Bearer
+
+	Refuse func(w http.ResponseWriter, r *http.Request, refusal Refusal)
+	// contains filtered or unexported fields
+}
+
+func (rt *Router) Handle(pattern, scope string, handler http.Handler)
+
+func (rt *Router) HandleFunc(pattern, scope string, handler http.HandlerFunc)
+
+func (rt *Router) Require(scope string, next http.Handler) http.Handler
+
+func (rt *Router) Routes() []Route
+
+func (rt *Router) ServeHTTP(w http.ResponseWriter, r *http.Request)
+
+type Scope struct {
+	Name string
+
+	Label string
+
+	Description string
+}
+
+type Set struct {
+	// contains filtered or unexported fields
+}
+
+func Declare(scopes ...Scope) (*Set, error)
+
+func MustDeclare(scopes ...Scope) *Set
+
+func (s *Set) All() Grant
+
+func (s *Set) Grant(names ...string) (Grant, error)
+
+func (s *Set) Lookup(name string) (Scope, bool)
+
+func (s *Set) MustGrant(names ...string) Grant
+
+func (s *Set) None() Grant
+
+func (s *Set) Parse(raw string) (Grant, error)
+
+func (s *Set) Scopes() []Scope

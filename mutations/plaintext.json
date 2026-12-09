@@ -1,0 +1,90 @@
+[
+  {
+    "name": "display lines drop bidirectional controls",
+    "file": "plaintext/plaintext.go",
+    "before": "case removed(r):\n\t\t\tcontinue",
+    "after": "case false:\n\t\t\tcontinue",
+    "package": "./plaintext",
+    "run": "^TestLineCleansDisplayText$"
+  },
+  {
+    "name": "display lines collapse every kind of whitespace",
+    "file": "plaintext/plaintext.go",
+    "before": "case unicode.IsSpace(r) || unicode.IsControl(r) || r == '\\u2028' || r == '\\u2029':",
+    "after": "case unicode.IsControl(r):",
+    "package": "./plaintext",
+    "run": "^TestLineCleansDisplayText$"
+  },
+  {
+    "name": "display lines stop at the limit",
+    "file": "plaintext/plaintext.go",
+    "before": "if runes >= limit {\n\t\t\tbreak",
+    "after": "if runes > limit {\n\t\t\tbreak",
+    "package": "./plaintext",
+    "run": "^TestLineCleansDisplayText$"
+  },
+  {
+    "name": "display lines never end in a space at the limit",
+    "file": "plaintext/plaintext.go",
+    "before": "if runes+1 >= limit {",
+    "after": "if runes >= limit {",
+    "package": "./plaintext",
+    "run": "^TestLinePropertyMatchesFolkweaveCardText$"
+  },
+  {
+    "name": "display lines drop invalid UTF-8",
+    "file": "plaintext/plaintext.go",
+    "before": "s = strings.ToValidUTF8(s, \"\")",
+    "after": "s = strings.ToValidUTF8(s, \"?\")",
+    "package": "./plaintext",
+    "run": "^TestLineCleansDisplayText$"
+  },
+  {
+    "name": "notes refuse invalid UTF-8",
+    "file": "plaintext/plaintext.go",
+    "before": "if !utf8.ValidString(s) {\n\t\treturn \"\", ErrInvalid",
+    "after": "if false {\n\t\treturn \"\", ErrInvalid",
+    "package": "./plaintext",
+    "run": "^TestNoteKeepsLineBreaksAndRefusesWhatDoesNotFit$"
+  },
+  {
+    "name": "notes enforce the rune limit",
+    "file": "plaintext/plaintext.go",
+    "before": "if utf8.RuneCountInString(s) > limit {",
+    "after": "if utf8.RuneCountInString(s) > limit+1 {",
+    "package": "./plaintext",
+    "run": "^TestNoteKeepsLineBreaksAndRefusesWhatDoesNotFit$"
+  },
+  {
+    "name": "notes turn a lone CR into a line break",
+    "file": "plaintext/plaintext.go",
+    "before": "s = strings.ReplaceAll(s, \"\\r\", \"\\n\")",
+    "after": "s = strings.ReplaceAll(s, \"\\r\", \"\")",
+    "package": "./plaintext",
+    "run": "^TestNoteKeepsLineBreaksAndRefusesWhatDoesNotFit$"
+  },
+  {
+    "name": "notes keep at most one blank line",
+    "file": "plaintext/plaintext.go",
+    "before": "if blank > 1 {",
+    "after": "if blank > 2 {",
+    "package": "./plaintext",
+    "run": "^TestNoteKeepsLineBreaksAndRefusesWhatDoesNotFit$"
+  },
+  {
+    "name": "notes drop control characters",
+    "file": "plaintext/plaintext.go",
+    "before": "case unicode.IsControl(r) || r == '\\u2028' || r == '\\u2029' || r == '\\ufeff':",
+    "after": "case r == '\\ufeff':",
+    "package": "./plaintext",
+    "run": "^TestNoteKeepsLineBreaksAndRefusesWhatDoesNotFit$"
+  },
+  {
+    "name": "notes refuse huge input before cleaning it",
+    "file": "plaintext/plaintext.go",
+    "before": "&& len(s) > limit*utf8.UTFMax*2+64",
+    "after": "&& false",
+    "package": "./plaintext",
+    "run": "^TestNoteKeepsLineBreaksAndRefusesWhatDoesNotFit$"
+  }
+]

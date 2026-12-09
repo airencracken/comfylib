@@ -1,0 +1,11 @@
+package plaintext // import "github.com/airencracken/comfylib/plaintext"
+
+var (
+	ErrTooLong = errors.New("the text is too long")
+
+	ErrInvalid = errors.New("the text contains characters that cannot be read")
+)
+
+func Line(s string, limit int) string
+
+func Note(s string, limit int) (string, error)

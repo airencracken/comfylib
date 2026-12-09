@@ -1,0 +1,114 @@
+[
+  {
+    "name": "health handler refuses a malformed version",
+    "file": "health/health.go",
+    "before": "if version != \"\" && !ValidVersion(version) {",
+    "after": "if false {",
+    "package": "./health",
+    "run": "^TestVersionValidation$"
+  },
+  {
+    "name": "health versions are at most 32 characters",
+    "file": "health/health.go",
+    "before": "[0-9A-Za-z.+-]{0,31}$",
+    "after": "[0-9A-Za-z.+-]{0,63}$",
+    "package": "./health",
+    "run": "^TestVersionValidation$"
+  },
+  {
+    "name": "health handler reports a failed readiness check",
+    "file": "health/health.go",
+    "before": "if err := ready(r.Context()); err != nil {",
+    "after": "if err := ready(r.Context()); err != nil && false {",
+    "package": "./health",
+    "run": "^TestHandlerReportsUnavailableWithoutTheReason$"
+  },
+  {
+    "name": "health handler answers only GET and HEAD",
+    "file": "health/health.go",
+    "before": "if r.Method != http.MethodGet && r.Method != http.MethodHead {",
+    "after": "if r.Method == http.MethodConnect {",
+    "package": "./health",
+    "run": "^TestHandlerAnswersOkWithVersionAndRefusesOtherMethods$"
+  },
+  {
+    "name": "health client never uses a proxy",
+    "file": "health/client.go",
+    "before": "Proxy:                  nil,",
+    "after": "Proxy:                  http.ProxyFromEnvironment,",
+    "package": "./health",
+    "run": "^TestClientTransportContract$"
+  },
+  {
+    "name": "health client stops after three redirects",
+    "file": "health/client.go",
+    "before": "if len(via) > MaxRedirects {",
+    "after": "if len(via) > MaxRedirects+1 {",
+    "package": "./health",
+    "run": "^TestClientFollowsAtMostThreeSameOriginRedirects$"
+  },
+  {
+    "name": "health client follows three redirects",
+    "file": "health/client.go",
+    "before": "if len(via) > MaxRedirects {",
+    "after": "if len(via) >= MaxRedirects {",
+    "package": "./health",
+    "run": "^TestClientFollowsAtMostThreeSameOriginRedirects$"
+  },
+  {
+    "name": "health redirects stay on the host",
+    "file": "health/client.go",
+    "before": "req.URL.Scheme != first.Scheme || !strings.EqualFold(req.URL.Host, first.Host)",
+    "after": "req.URL.Scheme != first.Scheme",
+    "package": "./health",
+    "run": "^TestClientRefusesRedirectsOffTheOrigin$"
+  },
+  {
+    "name": "health redirects stay on the scheme",
+    "file": "health/client.go",
+    "before": "req.URL.Scheme != first.Scheme || !strings.EqualFold(req.URL.Host, first.Host)",
+    "after": "!strings.EqualFold(req.URL.Host, first.Host)",
+    "package": "./health",
+    "run": "^TestClientRefusesRedirectsOffTheOrigin$"
+  },
+  {
+    "name": "health client refuses an oversize body",
+    "file": "health/client.go",
+    "before": "case len(body) > MaxBodyBytes:",
+    "after": "case false:",
+    "package": "./health",
+    "run": "^TestClientRefusesAnythingButAnOkAnswer$"
+  },
+  {
+    "name": "health client requires HTTP 200",
+    "file": "health/client.go",
+    "before": "case response.StatusCode != http.StatusOK:",
+    "after": "case response.StatusCode >= 400:",
+    "package": "./health",
+    "run": "^TestClientRefusesAnythingButAnOkAnswer$"
+  },
+  {
+    "name": "health client validates the version it reads",
+    "file": "health/client.go",
+    "before": "if version := response.Header.Get(VersionHeader); ValidVersion(version) {",
+    "after": "if version := response.Header.Get(VersionHeader); true {",
+    "package": "./health",
+    "run": "^TestClientDropsAnInvalidVersion$"
+  },
+  {
+    "name": "health client caps response headers",
+    "file": "health/client.go",
+    "before": "MaxResponseHeaderBytes: MaxHeaderBytes,",
+    "after": "MaxResponseHeaderBytes: 1 << 20,",
+    "package": "./health",
+    "run": "^TestClientCapsResponseHeaders$"
+  },
+  {
+    "name": "health endpoints refuse credentials",
+    "file": "health/client.go",
+    "before": "u.User != nil || u.Opaque != \"\"",
+    "after": "u.Opaque != \"\"",
+    "package": "./health",
+    "run": "^TestEndpointRefusesAdversarialOrigins$"
+  }
+]

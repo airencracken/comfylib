@@ -1,0 +1,65 @@
+package health // import "github.com/airencracken/comfylib/health"
+
+const (
+	DefaultTimeout = 5 * time.Second
+
+	MaxRedirects = 3
+
+	MaxHeaderBytes = 16 << 10
+
+	MaxBodyBytes = 64
+)
+
+const (
+	Path = "/healthz"
+
+	VersionHeader = "Comfyware-Version"
+
+	MaxVersion = 32
+)
+
+var (
+	ErrOrigin = errors.New("health: the address must be an http or https origin without credentials")
+
+	ErrOffOrigin = errors.New("health: redirected off the checked origin")
+
+	ErrTooManyRedirects = errors.New("health: too many redirects")
+
+	ErrBodyTooLarge = errors.New("health: the response was larger than a health answer")
+
+	ErrUnexpectedBody = errors.New("health: the response was not ok")
+)
+
+var ErrVersion = errors.New("health: a version is 1 to 32 letters, digits, dots, plus or minus signs, starting with a letter or digit")
+
+func Endpoint(origin string) (string, error)
+
+func Handler(version string, ready func(context.Context) error) (http.Handler, error)
+
+func ValidVersion(version string) bool
+
+type Client struct {
+	// contains filtered or unexported fields
+}
+
+func NewClient(options ClientOptions) *Client
+
+func (c *Client) Check(ctx context.Context, origin string) (Result, error)
+
+type ClientOptions struct {
+	Timeout time.Duration
+
+	UserAgent string
+
+	RootCAs *x509.CertPool
+}
+
+type Result struct {
+	Version string
+
+	Elapsed time.Duration
+}
+
+type StatusError struct{ Code int }
+
+func (e *StatusError) Error() string

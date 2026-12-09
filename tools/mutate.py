@@ -16,13 +16,20 @@ instead of a test, is reported. The same test must pass on an unmutated copy
 first, so a failure is known to come from the mutation. The real tree is
 never modified.
 
-Usage: python3 tools/mutate.py [--root DIR] [--jobs N] [--list] TABLE...
+--check runs no tests. It confirms in about a second that every entry still
+fits the tree: the file exists, `before` occurs exactly once and differs from
+`after`, and `run` names exactly one test (`^TestName$`, optionally followed
+by `/subtest`) that is defined in the package. Put it in `make check` so a
+table that drifted from the code fails at once instead of in a slow run.
+
+Usage: python3 tools/mutate.py [--root DIR] [--jobs N] [--list | --check] TABLE...
 """
 import argparse
 import concurrent.futures
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -36,6 +43,9 @@ IGNORED_PATTERNS = ("node_modules", "__pycache__", "*.db", "*.db-wal", "*.db-shm
 FIELDS = {"name", "file", "before", "after", "package", "run", "env"}
 REQUIRED = FIELDS - {"env"}
 TEST_TIMEOUT = "120s"
+# A run pattern that names one test: the anchored top-level name, then an
+# optional subtest pattern after the first slash, as go test splits -run.
+ONE_TEST = re.compile(r"\^((?:Test|Fuzz|Example)[A-Za-z0-9_]*)\$(?:/.*)?", re.S)
 PROCESS_TIMEOUT = 300
 
 
@@ -81,8 +91,8 @@ def check_entry(entry, where):
     return problems
 
 
-def load_tables(paths, root):
-    """Read and check every table. Raise TableError listing all problems."""
+def read_tables(paths, root):
+    """Read and check every table. Return (entries that fit, problems)."""
     entries = []
     problems = []
     names = {}
@@ -114,10 +124,53 @@ def load_tables(paths, root):
             if count != 1:
                 problems.append("{}: anchor occurs {} times in {}, want exactly once".format(where, count, entry["file"]))
                 continue
-            entries.append(entry)
+            entries.append((where, entry))
+    return entries, problems
+
+
+def load_tables(paths, root):
+    """Read and check every table. Raise TableError listing all problems."""
+    entries, problems = read_tables(paths, root)
     if problems:
         raise TableError("\n".join(problems))
-    return entries
+    return [entry for _, entry in entries]
+
+
+def test_names(directory):
+    """Return the test, fuzz and example function names defined in directory."""
+    found = set()
+    for path in sorted(directory.glob("*_test.go")):
+        try:
+            source = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        found.update(re.findall(r"^func\s+((?:Test|Fuzz|Example)[A-Za-z0-9_]*)\s*\(", source, re.M))
+    return found
+
+
+def check_run(where, entry, root, cache):
+    """Return the problems with an entry's run pattern and its test."""
+    match = ONE_TEST.fullmatch(entry["run"])
+    if match is None:
+        return ["{}: run {} must name exactly one test, as ^TestName$ with an optional /subtest".format(
+            where, json.dumps(entry["run"]))]
+    directory = (root / entry["package"]).resolve()
+    if not directory.is_dir() or not directory.is_relative_to(root):
+        return ["{}: package {} is not a directory in the repository".format(where, entry["package"])]
+    if directory not in cache:
+        cache[directory] = test_names(directory)
+    if match[1] not in cache[directory]:
+        return ["{}: {} is not defined in {}".format(where, match[1], entry["package"])]
+    return []
+
+
+def check_tables(paths, root):
+    """Return (entry count, problems) for --check, running no tests."""
+    entries, problems = read_tables(paths, root)
+    cache = {}
+    for where, entry in entries:
+        problems.extend(check_run(where, entry, root, cache))
+    return len(entries), problems
 
 
 def ignore(root):
@@ -187,13 +240,34 @@ def run_entry(root, entry):
     return False, "SURVIVED: {} passed {} -run {}".format(entry["name"], entry["package"], entry["run"])
 
 
+def check_main(args):
+    try:
+        root = (args.root or default_root()).resolve()
+    except TableError as error:
+        print(error, file=sys.stderr)
+        return 2
+    count, problems = check_tables(args.tables, root)
+    if problems:
+        for problem in problems:
+            print(problem, file=sys.stderr)
+        print("{} problem{} found; fix the tables before running mutations".format(
+            len(problems), "" if len(problems) == 1 else "s"), file=sys.stderr)
+        return 1
+    print("all {} mutation entries match the tree".format(count))
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Check that regression tests reject deliberate defects.")
     parser.add_argument("tables", nargs="+", help="JSON mutation tables")
     parser.add_argument("--root", type=Path, help="repository root (default: nearest go.mod)")
     parser.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1), help="mutations tested at once")
-    parser.add_argument("--list", action="store_true", help="list the mutations without running them")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--list", action="store_true", help="list the mutations without running them")
+    mode.add_argument("--check", action="store_true", help="check every entry against the tree without running tests")
     args = parser.parse_args(argv)
+    if args.check:
+        return check_main(args)
     try:
         root = (args.root or default_root()).resolve()
         entries = load_tables(args.tables, root)

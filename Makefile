@@ -7,12 +7,12 @@ FUZZTIME ?= 10s
 export GOWORK := off
 
 .DEFAULT_GOAL := help
-.PHONY: help check fmt vet cyclo lint test test-race test-sandbox test-proxies test-mutations test-engine test-ui fuzz-smoke
+.PHONY: help check fmt vet cyclo lint test test-race test-sandbox test-proxies test-mutation-anchors test-mutations test-engine test-ui fuzz-smoke
 
 help: ## Show available commands
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-check: test-suite test-oidc fmt vet cyclo lint test-race test-engine test-ui test-config test-mutations ## Run every check that needs no extra services
+check: test-mutation-anchors test-suite test-oidc fmt vet cyclo lint test-race test-engine test-ui test-config test-mutations ## Run every check that needs no extra services
 	@echo 'All checks passed.'
 
 fmt: ## Fail if any Go file needs gofmt
@@ -40,6 +40,9 @@ test-sandbox: ## Run tests that need a working bwrap
 
 test-proxies: ## Test generated nginx and Apache configurations in real servers
 	go test -tags=proxyintegration -count=1 -timeout=60s ./proxyconfig/proxytest
+
+test-mutation-anchors: ## Check every mutation entry still fits the tree, without running tests
+	python3 tools/mutate.py --check mutations/*.json
 
 test-mutations: ## Check that regression tests reject every mutation in mutations/
 	python3 tools/mutate.py mutations/*.json

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `apiscope` gives every app the same API key scopes. An app declares its scopes once with labels and descriptions for keys pages, stores each key's scopes in one canonical form, and registers each API route with the scope it needs. Requests without a valid key get 401, and keys lacking the scope get 403 with `error="insufficient_scope"`, as RFC 6750 describes. `Bearer` reads tokens in the header shapes Imvault, Tidings and Overlook already accept. `apiscopetest` checks from an app's route tests that every API route declares and enforces its scope. See [API key scopes](api-scopes.md).
+- `tools/mutate.py --check` checks every mutation entry against the tree without running tests: the file exists, `before` occurs once and differs from `after`, and `run` names exactly one test (`^TestName$`, optionally with `/subtest`) that the package defines. It lists every problem and exits 1. comfylib's `make check` runs it as `test-mutation-anchors`, and thirteen comfylib entries that named two tests or none precisely now name one. See [mutation tables](mutation-testing.md) for adding it to an app.
 
 ## 0.14.0
 

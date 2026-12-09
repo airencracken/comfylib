@@ -5,6 +5,7 @@
 Run with: python3 tools/test_mutate.py
 """
 import contextlib
+import importlib.util
 import io
 import json
 from pathlib import Path
@@ -139,6 +140,90 @@ class MutateTest(unittest.TestCase):
                 self.assertEqual(out, "")
                 self.assertTrue(err)
 
+    def test_check_accepts_tables_that_fit_without_running_tests(self):
+        with patch.object(mutate.subprocess, "run", side_effect=AssertionError("--check ran a command")):
+            status, out, err = run("--check", FIXTURE / "caught.json", FIXTURE / "survivor.json",
+                                   self.table(entry(name="subtest", run="^TestAdd$/small_numbers")),
+                                   self.table(entry(name="mode", before='return "on"', after='return "off"',
+                                                    run="^TestMode$")))
+        self.assertEqual(status, 0, err)
+        self.assertEqual(out, "all 4 mutation entries match the tree\n")
+        self.assertEqual(err, "")
+
+    def test_check_lists_every_drifted_entry_and_fails(self):
+        table = self.table(
+            entry(name="unanchored", run="TestAdd"),
+            entry(name="prefix", run="^TestAdd"),
+            entry(name="two tests", run="^(TestAdd|TestMode)$"),
+            entry(name="alternation", run="^TestAdd$|^TestMode$"),
+            entry(name="missing test", run="^TestGone$"),
+            entry(name="prefix of a real test", run="^TestAd$"),
+            entry(name="missing package", package="./missing"),
+            entry(name="outside the repository", package="./.."),
+            entry(name="repeated anchor", before="return"),
+            entry(name="no file", file="gone.go"),
+            entry(name="same", after="return a + b"),
+        )
+        with patch.object(mutate.subprocess, "run", side_effect=AssertionError("--check ran a command")):
+            status, out, err = run("--check", table)
+        self.assertEqual(status, 1)
+        self.assertEqual(out, "")
+        for name, reason in (
+            ("unanchored", "must name exactly one test"),
+            ("prefix", "must name exactly one test"),
+            ("two tests", "must name exactly one test"),
+            ("alternation", "must name exactly one test"),
+            ("missing test", "TestGone is not defined in ./"),
+            ("prefix of a real test", "TestAd is not defined in ./"),
+            ("missing package", "package ./missing is not a directory in the repository"),
+            ("outside the repository", "package ./.. is not a directory in the repository"),
+            ("repeated anchor", "anchor occurs 3 times"),
+            ("no file", "gone.go"),
+        ):
+            with self.subTest(name):
+                self.assertRegex(err, r"\(" + name + r"\): .*" + reason)
+        self.assertIn("before and after are the same", err)
+        self.assertIn("11 problems found", err)
+
+    def test_check_adversarial_run_patterns_are_rejected(self):
+        for pattern in ("^TestAdd$\n", " ^TestAdd$", "^TestAdd$ ", "^TestAdd.*$", "^Test[A]dd$", "^$",
+                        "^TestAdd$$", "(?i)^testadd$", "^TestAdd\u200b$"):
+            with self.subTest(pattern=pattern):
+                status, _, err = run("--check", self.table(entry(run=pattern)))
+                self.assertEqual(status, 1)
+                self.assertIn("must name exactly one test", err)
+
+    def test_check_ignores_commented_and_non_test_definitions(self):
+        root = Path(self.temporary.name) / "repo"
+        root.mkdir()
+        (root / "go.mod").write_text("module example.com/x\n", encoding="utf-8")
+        (root / "x.go").write_text("package x\n\nfunc TestInSource() {}\nfunc F() int { return 1 }\n", encoding="utf-8")
+        (root / "x_test.go").write_text("package x\n\n// func TestCommented(t *testing.T) {}\n"
+                                        "func TestReal(t *testing.T) {}\n", encoding="utf-8")
+        table = self.table(entry(name="real", file="x.go", before="return 1", after="return 2", run="^TestReal$"),
+                           entry(name="source", file="x.go", before="return 1", after="return 3", run="^TestInSource$"),
+                           entry(name="comment", file="x.go", before="return 1", after="return 4",
+                                 run="^TestCommented$"))
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            status = mutate.main(["--root", str(root), "--check", str(table)])
+        self.assertEqual(status, 1)
+        self.assertNotIn("(real)", err.getvalue())
+        self.assertIn("(source): TestInSource is not defined", err.getvalue())
+        self.assertIn("(comment): TestCommented is not defined", err.getvalue())
+        self.assertIn("2 problems found", err.getvalue())
+
+    def test_check_reports_malformed_tables_with_the_rest(self):
+        status, out, err = run("--check", self.table(raw="["), FIXTURE / "caught.json")
+        self.assertEqual(status, 1)
+        self.assertEqual(out, "")
+        self.assertIn("1 problem found", err)
+
+    def test_check_and_list_are_exclusive(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as raised:
+            mutate.main(["--check", "--list", str(FIXTURE / "caught.json")])
+        self.assertEqual(raised.exception.code, 2)
+
     def test_list_prints_without_running(self):
         status, out, _ = run("--list", FIXTURE / "caught.json", FIXTURE / "survivor.json")
         self.assertEqual(status, 0)
@@ -163,6 +248,48 @@ class MutateTest(unittest.TestCase):
         self.assertEqual(env["GOWORK"], "off")
         self.assertIn("-mod=mod", env["GOFLAGS"].split())
         self.assertEqual(env["GOPROXY"], "off")
+
+
+# Each important --check rule, broken on purpose: the tests above must notice.
+CHECK_MUTATIONS = (
+    ("run patterns must be anchored", 'ONE_TEST.fullmatch(entry["run"])', 'ONE_TEST.search(entry["run"])',
+     "test_check_adversarial_run_patterns_are_rejected"),
+    ("the named test must exist", 'if match[1] not in cache[directory]:', 'if False:',
+     "test_check_lists_every_drifted_entry_and_fails"),
+    ("packages stay in the repository", "or not directory.is_relative_to(root)", "",
+     "test_check_lists_every_drifted_entry_and_fails"),
+    ("only test files define tests", 'directory.glob("*_test.go")', 'directory.glob("*.go")',
+     "test_check_ignores_commented_and_non_test_definitions"),
+    ("check failures exit non-zero", "        return 1\n    print(\"all {} mutation entries",
+     "        return 0\n    print(\"all {} mutation entries", "test_check_lists_every_drifted_entry_and_fails"),
+    ("check runs no tests", "        return check_main(args)\n", "        pass\n",
+     "test_check_accepts_tables_that_fit_without_running_tests"),
+)
+
+
+class CheckMutationTest(unittest.TestCase):
+    def test_check_mutations_are_caught(self):
+        source = (TOOLS / "mutate.py").read_text(encoding="utf-8")
+        global mutate
+        original = mutate
+        self.addCleanup(lambda: globals().__setitem__("mutate", original))
+        with tempfile.TemporaryDirectory(prefix="mutate-self-") as temporary:
+            for name, before, after, test in CHECK_MUTATIONS:
+                with self.subTest(name):
+                    self.assertEqual(source.count(before), 1, "anchor drifted")
+                    path = Path(temporary) / (name.replace(" ", "_") + ".py")
+                    path.write_text(source.replace(before, after, 1), encoding="utf-8")
+                    spec = importlib.util.spec_from_file_location("mutate_mutant", path)
+                    mutant = importlib.util.module_from_spec(spec)
+                    spec.loader.exec_module(mutant)
+                    mutate = mutant
+                    try:
+                        result = unittest.TestResult()
+                        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                            MutateTest(test).run(result)
+                    finally:
+                        mutate = original
+                    self.assertFalse(result.wasSuccessful(), name + " survived " + test)
 
 
 if __name__ == "__main__":

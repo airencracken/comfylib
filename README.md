@@ -73,6 +73,11 @@ tests, browser helper tests and every mutation table in `mutations/`.
 `make test-sandbox` needs `bwrap`, `make test-proxies` needs nginx and Apache,
 and `make fuzz-smoke` runs each fuzz target briefly.
 
+`make test-mutation-anchors` runs `tools/mutate.py --check`, which confirms in
+about a second that every mutation entry still matches the code and names one
+existing test. Apps should add the same check to their own `make check`; see
+[mutation tables](docs/mutation-testing.md).
+
 Apps run `tools/mutate.py` and the other tools straight from the pinned module
 through `scripts/comfy.py`. See [suite maintenance](docs/suite.md).
 

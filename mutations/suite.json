@@ -5,7 +5,7 @@
     "before": "u.User == nil",
     "after": "true",
     "package": "./suite",
-    "run": "TestAppsConfigurationContract"
+    "run": "^TestAppsConfigurationContract$"
   },
   {
     "name": "app destinations unique",
@@ -13,7 +13,7 @@
     "before": "seen[app.ID] ||",
     "after": "false ||",
     "package": "./suite",
-    "run": "TestAppsConfigurationContract"
+    "run": "^TestAppsConfigurationContract$"
   },
   {
     "name": "sign in state bound to browser",
@@ -21,7 +21,7 @@
     "before": "subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(state[0])) != 1",
     "after": "false && (subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(state[0])) != 1)",
     "package": "./suite",
-    "run": "TestAuthFlowBindingExpiryReplayAndAdmission"
+    "run": "^TestAuthFlowBindingExpiryReplayAndAdmission$"
   },
   {
     "name": "sign in callbacks consumed once",
@@ -29,7 +29,7 @@
     "before": "delete(a.flows, state[0])",
     "after": "delete(a.flows, \"unrelated\")",
     "package": "./suite",
-    "run": "TestAuthFlowBindingExpiryReplayAndAdmission"
+    "run": "^TestAuthFlowBindingExpiryReplayAndAdmission$"
   },
   {
     "name": "sign in expiry enforced",
@@ -37,7 +37,7 @@
     "before": "ok && time.Now().Before(flow.Expires)",
     "after": "ok",
     "package": "./suite",
-    "run": "TestAuthFlowBindingExpiryReplayAndAdmission"
+    "run": "^TestAuthFlowBindingExpiryReplayAndAdmission$"
   },
   {
     "name": "discussion bound to source",
@@ -45,7 +45,7 @@
     "before": "p.source != sourcePath",
     "after": "false",
     "package": "./suite",
-    "run": "TestDiscussionRoundTrip"
+    "run": "^TestDiscussionRoundTrip$"
   },
   {
     "name": "discussion bound to session",
@@ -53,7 +53,7 @@
     "before": "p.binding != sha256.Sum256([]byte(binding))",
     "after": "false",
     "package": "./suite",
-    "run": "TestDiscussionRoundTrip"
+    "run": "^TestDiscussionRoundTrip$"
   },
   {
     "name": "discussion configured origins",
@@ -61,7 +61,7 @@
     "before": "u.Host != base.Host",
     "after": "false",
     "package": "./suite",
-    "run": "TestDiscussionRoundTrip"
+    "run": "^TestDiscussionRoundTrip$"
   },
   {
     "name": "discussion store limits pending returns per session",

@@ -85,7 +85,7 @@
         "before": "return \"\", fmt.Errorf(\"unknown TLS mode %q; use starttls, implicit, or none\", value)",
         "after": "return mode, nil",
         "package": "./smtp",
-        "run": "^(TestNewValidatesConfig|TestParseTLSMode)$"
+        "run": "^TestParseTLSMode$"
     },
     {
         "name": "smtp send timeout",
@@ -117,7 +117,7 @@
         "before": "return strings.ReplaceAll(body, \"\\n\", \"\\r\\n\")",
         "after": "return strings.ReplaceAll(strings.ReplaceAll(body, \"\\n.\", \"\\n..\"), \"\\n\", \"\\r\\n\")",
         "package": "./smtp",
-        "run": "^(TestSendPreservesLeadingDots|TestBodyLineEndings)$"
+        "run": "^TestBodyLineEndings$"
     },
     {
         "name": "keyfile fsync before link",
@@ -277,7 +277,7 @@
         "before": "return netip.PrefixFrom(addr, 64).Masked().String()",
         "after": "return netip.PrefixFrom(addr, 128).Masked().String()",
         "package": "./clientip",
-        "run": "^(TestNetworkKey|TestNetworkKeyIsStableWithinA64)$"
+        "run": "^TestNetworkKeyIsStableWithinA64$"
     },
     {
         "name": "clientip ForwardedHTTPS trust",

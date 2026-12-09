@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.13.0
+
+- `comfy-rehearse-restore` verifies backups for Folkweave, Imvault, Songstead, Tidings, and Witmoot. It restores and migrates a private temporary copy using the application binary and removes the copy after checking it.
+
 ## 0.12.0
 
 - The `invitation` package defines a seven-day default, validates custom lifetimes and calculates expiry in UTC. Apps can allow no expiry or require a finite lifetime for delegated invitations.

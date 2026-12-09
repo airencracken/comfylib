@@ -1,0 +1,45 @@
+package perftest // import "github.com/airencracken/comfylib/perftest"
+
+func FullScans(plan []string) []string
+
+func InCI() bool
+
+func NoFullScan(t testing.TB, db Querier, table, query string, args ...any)
+
+func Percentile(sorted []time.Duration, p float64) time.Duration
+
+func Plan(ctx context.Context, db Querier, query string, args ...any) ([]string, error)
+
+type Budget struct {
+	Limit time.Duration
+
+	Percentile float64
+
+	Requests int
+
+	Warmup int
+
+	CISlack float64
+
+	Status int
+}
+
+func (b Budget) Check(t testing.TB, h http.Handler, request func(i int) *http.Request) Report
+
+type Querier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}
+
+type Report struct {
+	Observed time.Duration
+
+	Allowed time.Duration
+
+	Median, Slowest time.Duration
+
+	Requests int
+
+	CI bool
+}
+
+func (r Report) String() string

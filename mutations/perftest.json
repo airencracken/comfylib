@@ -1,0 +1,114 @@
+[
+  {
+    "name": "plans count SCAN steps",
+    "file": "perftest/plan.go",
+    "before": "if len(fields) < 2 || fields[0] != \"SCAN\" {",
+    "after": "if len(fields) < 2 || fields[0] != \"SEARCH\" {",
+    "package": "./perftest",
+    "run": "^TestFullScansReadsEverySQLitePlanForm$"
+  },
+  {
+    "name": "plans read the pre-3.36 SCAN TABLE form",
+    "file": "perftest/plan.go",
+    "before": "if rest[0] == \"TABLE\" && len(rest) > 1 {",
+    "after": "if false {",
+    "package": "./perftest",
+    "run": "^TestFullScansReadsEverySQLitePlanForm$"
+  },
+  {
+    "name": "plans skip virtual tables",
+    "file": "perftest/plan.go",
+    "before": " || contains(rest, \"VIRTUAL\")",
+    "after": "",
+    "package": "./perftest",
+    "run": "^TestFullScansReadsEverySQLitePlanForm$"
+  },
+  {
+    "name": "plans report the alias of a scanned table",
+    "file": "perftest/plan.go",
+    "before": "scanned = append(scanned, rest[2])",
+    "after": "_ = rest[2]",
+    "package": "./perftest",
+    "run": "^TestFullScansReadsEverySQLitePlanForm$"
+  },
+  {
+    "name": "NoFullScan matches table names without case",
+    "file": "perftest/plan.go",
+    "before": "if strings.EqualFold(name, table) {",
+    "after": "if name == table {",
+    "package": "./perftest",
+    "run": "^TestNoFullScanFailsOnlyForTheNamedTable$"
+  },
+  {
+    "name": "NoFullScan reports a failed plan",
+    "file": "perftest/plan.go",
+    "before": "t.Errorf(\"perftest: EXPLAIN QUERY PLAN failed: %v\\nquery: %s\", err, query)",
+    "after": "_ = query",
+    "package": "./perftest",
+    "run": "^TestNoFullScanFailsOnlyForTheNamedTable$"
+  },
+  {
+    "name": "plans read the detail from the last column",
+    "file": "perftest/plan.go",
+    "before": "switch detail := values[len(values)-1].(type) {",
+    "after": "switch detail := values[0].(type) {",
+    "package": "./perftest",
+    "run": "^TestNoFullScanFailsOnlyForTheNamedTable$"
+  },
+  {
+    "name": "latency budgets fail over the limit",
+    "file": "perftest/latency.go",
+    "before": "if report.Observed > report.Allowed {",
+    "after": "if report.Observed > 2*report.Allowed {",
+    "package": "./perftest",
+    "run": "^TestBudgetPassesUnderAndFailsOverThePercentile$"
+  },
+  {
+    "name": "CI slack applies only in CI",
+    "file": "perftest/latency.go",
+    "before": "if report.CI && b.CISlack > 1 {\n\t\treport.Allowed",
+    "after": "if b.CISlack > 1 {\n\t\treport.Allowed",
+    "package": "./perftest",
+    "run": "^TestBudgetCISlackIsExplicit$"
+  },
+  {
+    "name": "CI=false is not CI",
+    "file": "perftest/latency.go",
+    "before": "!strings.EqualFold(value, \"false\")",
+    "after": "true",
+    "package": "./perftest",
+    "run": "^TestBudgetCISlackIsExplicit$"
+  },
+  {
+    "name": "warmup requests are not measured",
+    "file": "perftest/latency.go",
+    "before": "if i >= b.Warmup {",
+    "after": "if true {",
+    "package": "./perftest",
+    "run": "^TestBudgetWarmupIsNotMeasured$"
+  },
+  {
+    "name": "latency budgets check the status",
+    "file": "perftest/latency.go",
+    "before": "if w.Code != b.Status {",
+    "after": "if false && w.Code != b.Status {",
+    "package": "./perftest",
+    "run": "^TestBudgetRejectsBadSettingsAndWrongStatus$"
+  },
+  {
+    "name": "percentiles use the nearest rank",
+    "file": "perftest/latency.go",
+    "before": "rank := int(math.Ceil(p * float64(len(sorted)) / 100))",
+    "after": "rank := int(math.Round(p * float64(len(sorted)) / 100))",
+    "package": "./perftest",
+    "run": "^TestPercentileIsNearestRank$"
+  },
+  {
+    "name": "latency budgets need a limit",
+    "file": "perftest/latency.go",
+    "before": "case b.Limit <= 0:",
+    "after": "case b.Limit < 0:",
+    "package": "./perftest",
+    "run": "^TestBudgetRejectsBadSettingsAndWrongStatus$"
+  }
+]

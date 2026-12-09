@@ -25,6 +25,10 @@ const ProbeValue = "apiscope-probe"
 // with a key holding grant, or with no key at all when grant is the zero
 // Grant, and returns the response. Apps usually create a real key with the
 // grant's String() as its stored scopes.
+//
+// An app that cannot issue a key holding no scopes at all, because its store
+// refuses one, returns nil for an empty grant and that probe is skipped. Nil
+// for any other grant is a failure.
 type Probe func(t testing.TB, method, path string, grant apiscope.Grant) *http.Response
 
 var wildcard = regexp.MustCompile(`\{[^}/]*\}`)
@@ -52,7 +56,12 @@ func Coverage(t testing.TB, router *apiscope.Router, probe Probe) {
 		name := route.Method + " " + path
 		check(t, probe, route.Method, path, apiscope.Grant{}, func(res *http.Response) { expectUnauthorized(t, name, res) })
 		for _, grant := range []apiscope.Grant{router.Set.None(), router.Set.All().Without(route.Scope)} {
-			check(t, probe, route.Method, path, grant, func(res *http.Response) { expectInsufficient(t, name, route.Scope, res) })
+			check(t, probe, route.Method, path, grant, func(res *http.Response) {
+				if res == nil && grant.Empty() {
+					return
+				}
+				expectInsufficient(t, name, route.Scope, res)
+			})
 		}
 		check(t, probe, route.Method, path, router.Set.MustGrant(route.Scope), func(res *http.Response) { expectAllowed(t, name, res) })
 	}

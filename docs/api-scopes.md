@@ -139,6 +139,8 @@ registered somewhere other than the router. `Coverage` sends every route,
 through the app's real middleware, a request with no key, a key with no
 scopes, a key with every scope but the route's own, and a key with only the
 route's scope. The first must get 401, the next two must get 403 naming the
-route's scope, and the last must get past the scope check. Wildcards are
+route's scope, and the last must get past the scope check. An app whose store
+cannot hold a key with no scopes returns nil from the probe for that grant,
+and that one probe is skipped. Wildcards are
 filled with `apiscopetest.ProbeValue`, so the last request finds nothing to
 change.

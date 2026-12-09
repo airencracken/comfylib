@@ -314,6 +314,31 @@ func TestCoverageCatchesAWrongScope(t *testing.T) {
 	}
 }
 
+// An app whose store cannot hold a key with no scopes skips those probes, but
+// may not skip any other.
+func TestCoverageSkipsOnlyUnrepresentableEmptyGrants(t *testing.T) {
+	app := newFakeApp()
+	noEmpty := func(t testing.TB, method, path string, grant apiscope.Grant) *http.Response {
+		if grant.Valid() && grant.Empty() {
+			return nil
+		}
+		return app.probe(t, method, path, grant)
+	}
+	apiscopetest.Coverage(t, app.router, noEmpty)
+
+	rec := &recorder{TB: t}
+	apiscopetest.Coverage(rec, app.router, func(t testing.TB, method, path string, grant apiscope.Grant) *http.Response {
+		// Only POST /api/v1/upload is probed with read and write together.
+		if grant.Has("read") && grant.Has("write") {
+			return nil
+		}
+		return app.probe(t, method, path, grant)
+	})
+	if len(rec.failures) == 0 {
+		t.Fatal("a probe returning nil for a non-empty grant passed")
+	}
+}
+
 func TestCoverageNeedsRoutes(t *testing.T) {
 	rec := &recorder{TB: t}
 	apiscopetest.Coverage(rec, &apiscope.Router{Set: photos, Prefix: "/api/"}, nil)

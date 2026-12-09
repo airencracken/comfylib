@@ -262,5 +262,13 @@
     "after": "false && path != \"\" && !known[pattern]",
     "package": "./apiscope",
     "run": "^TestDeclaredCatchesUnscopedRoutes$"
+  },
+  {
+    "name": "coverage skips only empty grants",
+    "file": "apiscope/apiscopetest/apiscopetest.go",
+    "before": "if res == nil && grant.Empty() {",
+    "after": "if res == nil {",
+    "package": "./apiscope",
+    "run": "^TestCoverageSkipsOnlyUnrepresentableEmptyGrants$"
   }
 ]

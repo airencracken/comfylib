@@ -232,6 +232,34 @@ class MutateTest(unittest.TestCase):
             "greeting: ./ -run ^TestAdd$ (fixture.go)",
         ])
 
+    def test_shards_partition_every_entry_exactly_once(self):
+        tables = (FIXTURE / "caught.json", FIXTURE / "survivor.json")
+        _, everything, _ = run("--list", *tables)
+        for count in (1, 2, 3, 5):
+            with self.subTest(count=count):
+                listed = []
+                for index in range(count):
+                    status, out, _ = run("--list", "--shard", "{}/{}".format(index, count), *tables)
+                    self.assertEqual(status, 0)
+                    listed.extend(out.splitlines())
+                self.assertEqual(sorted(listed), sorted(everything.splitlines()))
+
+    def test_a_shard_runs_only_its_own_entries(self):
+        tables = (FIXTURE / "caught.json", FIXTURE / "survivor.json")
+        status, out, _ = run("--shard", "0/2", *tables)
+        self.assertEqual(status, 0)
+        self.assertIn("all 1 mutations were caught", out)
+        status, _, err = run("--shard", "1/2", *tables)
+        self.assertEqual(status, 1)
+        self.assertIn("SURVIVED: greeting", err + _)
+
+    def test_adversarial_shard_specs_are_rejected(self):
+        for spec in ("2/2", "3/2", "-1/2", "1", "/", "a/b", "0/0", "1/0", " 0/2", "0/2/3", "0x1/2", "", "\u0661/2"):
+            with self.subTest(spec=spec):
+                with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as raised:
+                    mutate.main(["--list", "--shard", spec, str(FIXTURE / "caught.json")])
+                self.assertEqual(raised.exception.code, 2)
+
     def test_the_copy_leaves_out_workspace_vcs_and_data(self):
         root = Path(self.temporary.name) / "repo"
         for path in ("go.mod", "go.work", "go.work.sum", ".git/HEAD", "data/app.db", "internal/data/keep.go",
@@ -262,6 +290,12 @@ CHECK_MUTATIONS = (
      "test_check_ignores_commented_and_non_test_definitions"),
     ("check failures exit non-zero", "        return 1\n    print(\"all {} mutation entries",
      "        return 0\n    print(\"all {} mutation entries", "test_check_lists_every_drifted_entry_and_fails"),
+    ("shards keep only their own entries", "if position % count == index]", "if position % count <= index]",
+     "test_shards_partition_every_entry_exactly_once"),
+    ("shard indexes stay below the count", "if index >= count:", "if index > count:",
+     "test_adversarial_shard_specs_are_rejected"),
+    ("shards are plain decimal numbers", "SHARD.fullmatch(text)", "SHARD.match(text)",
+     "test_adversarial_shard_specs_are_rejected"),
     ("check runs no tests", "        return check_main(args)\n", "        pass\n",
      "test_check_accepts_tables_that_fit_without_running_tests"),
 )

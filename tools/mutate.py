@@ -22,7 +22,12 @@ fits the tree: the file exists, `before` occurs exactly once and differs from
 by `/subtest`) that is defined in the package. Put it in `make check` so a
 table that drifted from the code fails at once instead of in a slow run.
 
-Usage: python3 tools/mutate.py [--root DIR] [--jobs N] [--list | --check] TABLE...
+--shard I/N runs only the entries whose position across all tables, counted
+from 0, leaves remainder I when divided by N. Running shards 0/N to N-1/N,
+for example in parallel CI jobs, tests every entry exactly once, each in its
+own copy as usual. --check always covers every entry.
+
+Usage: python3 tools/mutate.py [--root DIR] [--jobs N] [--shard I/N] [--list | --check] TABLE...
 """
 import argparse
 import concurrent.futures
@@ -47,6 +52,8 @@ TEST_TIMEOUT = "120s"
 # optional subtest pattern after the first slash, as go test splits -run.
 ONE_TEST = re.compile(r"\^((?:Test|Fuzz|Example)[A-Za-z0-9_]*)\$(?:/.*)?", re.S)
 PROCESS_TIMEOUT = 300
+# A shard: two plain ASCII decimal numbers, I/N.
+SHARD = re.compile(r"([0-9]+)/([0-9]+)", re.ASCII)
 
 
 class TableError(Exception):
@@ -240,6 +247,23 @@ def run_entry(root, entry):
     return False, "SURVIVED: {} passed {} -run {}".format(entry["name"], entry["package"], entry["run"])
 
 
+def shard_spec(text):
+    """Parse an I/N shard argument into (index, count), with 0 <= I < N."""
+    match = SHARD.fullmatch(text)
+    if match is None:
+        raise argparse.ArgumentTypeError("shard must be I/N, for example 0/3")
+    index, count = int(match[1]), int(match[2])
+    if index >= count:  # also refuses N = 0
+        raise argparse.ArgumentTypeError("shard I/N needs 0 <= I < N")
+    return index, count
+
+
+def shard(entries, spec):
+    """Return the entries that belong to shard spec = (index, count)."""
+    index, count = spec
+    return [entry for position, entry in enumerate(entries) if position % count == index]
+
+
 def check_main(args):
     try:
         root = (args.root or default_root()).resolve()
@@ -262,6 +286,8 @@ def main(argv=None):
     parser.add_argument("tables", nargs="+", help="JSON mutation tables")
     parser.add_argument("--root", type=Path, help="repository root (default: nearest go.mod)")
     parser.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1), help="mutations tested at once")
+    parser.add_argument("--shard", type=shard_spec, default=(0, 1), metavar="I/N",
+                        help="test only every Nth entry, starting at entry I (default 0/1, every entry)")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--list", action="store_true", help="list the mutations without running them")
     mode.add_argument("--check", action="store_true", help="check every entry against the tree without running tests")
@@ -270,7 +296,7 @@ def main(argv=None):
         return check_main(args)
     try:
         root = (args.root or default_root()).resolve()
-        entries = load_tables(args.tables, root)
+        entries = shard(load_tables(args.tables, root), args.shard)
     except TableError as error:
         print(error, file=sys.stderr)
         return 2

@@ -2,6 +2,8 @@
 GOCYCLO ?= go run github.com/fzipp/gocyclo/cmd/gocyclo@v0.6.0
 GOLANGCI_LINT ?= golangci-lint
 FUZZTIME ?= 10s
+# Mutations run one go test per entry, each in its own copy of the tree.
+MUTATION_JOBS ?= $(shell nproc 2>/dev/null || echo 4)
 
 # A go.work left in a worktree must never change what is tested.
 export GOWORK := off
@@ -12,7 +14,13 @@ export GOWORK := off
 help: ## Show available commands
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-check: test-mutation-anchors test-suite test-oidc fmt vet cyclo lint test-race test-engine test-ui test-config test-mutations ## Run every check that needs no extra services
+# The checks are independent, so check runs them CHECK_JOBS at a time and
+# prints each one's output whole when it finishes. CHECK_JOBS=1 runs them in turn.
+CHECK_JOBS ?= 4
+CHECK_STEPS := test-mutation-anchors test-suite test-oidc fmt vet cyclo lint test-race test-engine test-ui test-config test-mutations
+
+check: ## Run every check that needs no extra services
+	@$(MAKE) --no-print-directory -j$(CHECK_JOBS) --output-sync=target $(CHECK_STEPS)
 	@echo 'All checks passed.'
 
 fmt: ## Fail if any Go file needs gofmt
@@ -45,7 +53,7 @@ test-mutation-anchors: ## Check every mutation entry still fits the tree, withou
 	python3 tools/mutate.py --check mutations/*.json
 
 test-mutations: ## Check that regression tests reject every mutation in mutations/
-	python3 tools/mutate.py mutations/*.json
+	python3 tools/mutate.py --jobs $(MUTATION_JOBS) mutations/*.json
 
 test-engine: ## Self-test the mutation engine
 	python3 tools/test_mutate.py
@@ -67,6 +75,7 @@ test-suite: ## Check shared controls and release-independent suite tooling
 	python3 tools/test_app_tools.py
 	python3 tools/test_release_tools.py
 	python3 tools/test_check_docs.py
+	python3 tools/test_fuzz.py
 	node --test --test-reporter=tap ui/uitest/runtime.test.mjs ui/uitest/suite.test.mjs ui/uitest/theme.test.mjs ui/uitest/metrics.test.mjs
 
 .PHONY: test-oidc

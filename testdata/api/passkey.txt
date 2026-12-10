@@ -1,0 +1,113 @@
+package passkey // import "github.com/airencracken/comfylib/passkey"
+
+const (
+	LoginPath = "/login/passkey"
+
+	OptionsPath = "/login/passkey/options"
+
+	VerifyPath = "/login/passkey/verify"
+
+	AccountPath = "/account/passkeys"
+
+	AccountOptionsPath = "/account/passkeys/options"
+
+	AccountRegisterPath = "/account/passkeys/register"
+
+	ScriptPath = "/static/comfyware/passkey.js"
+)
+
+var ErrDuplicate = errors.New("passkey: that passkey is already saved")
+
+var ErrNotFound = errors.New("passkey: no such passkey")
+
+type Config struct {
+	SecondStep bool
+
+	Passwordless bool
+
+	PublicURL string
+
+	AppName string
+
+	Home string
+
+	Store Store
+
+	Recovery RecoveryCodes
+
+	Hooks Hooks
+}
+
+type Credential struct {
+	ID []byte
+
+	PublicKey []byte
+
+	SignCount uint32
+
+	UserHandle []byte
+
+	Name string
+
+	Created, LastUsed time.Time
+}
+
+type HTTP struct {
+	// contains filtered or unexported fields
+}
+
+func New(config Config) (*HTTP, error)
+
+func (h *HTTP) Enabled() bool
+
+func (h *HTTP) Passwordless() bool
+
+func (h *HTTP) Register(mux *http.ServeMux)
+
+func (h *HTTP) SecondStep() bool
+
+func (h *HTTP) SignInButton(csrf string) template.HTML
+
+func (h *HTTP) Start(w http.ResponseWriter, r *http.Request, member int64) (target string, handled bool, err error)
+
+type Hooks struct {
+	Request func(*http.Request) (member int64, csrf string)
+
+	CookieName func(*http.Request) string
+
+	SignIn func(http.ResponseWriter, *http.Request, int64) error
+
+	CheckPassword func(r *http.Request, member int64, plain string) bool
+
+	Render func(w http.ResponseWriter, r *http.Request, status int, title string, body template.HTML)
+
+	Fail func(http.ResponseWriter, *http.Request, error)
+
+	Allow func(*http.Request) bool
+
+	AccountName func(ctx context.Context, member int64) (string, error)
+
+	OtherSignIn func(ctx context.Context, member int64) (bool, error)
+
+	Suspicious func(r *http.Request, member int64, credentialID []byte)
+}
+
+type RecoveryCodes interface {
+	ReplaceRecoveryCodes(ctx context.Context, member int64, digests []string) error
+
+	UseRecoveryCode(ctx context.Context, member int64, digest string) (bool, error)
+
+	RecoveryCodesLeft(ctx context.Context, member int64) (int, error)
+}
+
+type Store interface {
+	Credentials(ctx context.Context, member int64) ([]Credential, error)
+
+	Find(ctx context.Context, id []byte) (member int64, c Credential, err error)
+
+	Add(ctx context.Context, member int64, c Credential) error
+
+	RecordUse(ctx context.Context, id []byte, previous, next uint32, at time.Time) (bool, error)
+
+	Remove(ctx context.Context, member int64, id []byte, keepLast bool) (bool, error)
+}

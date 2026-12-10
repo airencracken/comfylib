@@ -30,6 +30,8 @@ Build with Go 1.26.11 or later on 1.26, or Go 1.27.4 or later on 1.27.
 | [`navigation`](navigation) | Validates local return URLs and preserves list and detail anchors. |
 | [`memberprofile`](memberprofile) | Validates optional names, bios and profile links. |
 | [`oidc`](oidc) | Separate module: OpenID Connect sign-in for existing local accounts. |
+| [`passkey`](passkey) | Optional passkey sign-in, as the second step or without a password. Off unless the operator turns it on. See [passkeys](docs/passkeys.md). |
+| [`passkey/passkeytest`](passkey/passkeytest) | A software passkey, an in-memory store and contract checks for an app's passkey storage. |
 | [`password`](password) | Reads confirmed passwords from a hidden prompt, stdin or a private file. |
 | [`perftest`](perftest) | Fails scale tests on SQLite full table scans and on handler latency over a budget. See [performance tests](docs/performance-tests.md). |
 | [`plaintext`](plaintext) | Cleans one-line display text and multi-line notes of control and separator characters within a rune limit. See [plain text](docs/plain-text.md). |
@@ -57,7 +59,8 @@ Build with Go 1.26.11 or later on 1.26, or Go 1.27.4 or later on 1.27.
 
 Serve `ui.Assets()` at `/static/comfyware/`. Load `accounts.css`,
 `components.css` and, for palettes, `palettes.css` after the app stylesheet.
-Load `theme.js` and `suite.js` in `<head>` without `defer`. [Theming](docs/theming.md) lists
+Load `theme.js` and `suite.js` in `<head>` without `defer`. Pages from the
+`passkey` package load `passkey.js` themselves. [Theming](docs/theming.md) lists
 the tokens and palettes.
 
 ## Operator diagnostics

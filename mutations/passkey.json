@@ -1,0 +1,338 @@
+[
+  {
+    "name": "passkey counters must grow once nonzero",
+    "file": "passkey/webauthn.go",
+    "before": "return presented > stored",
+    "after": "return presented >= stored",
+    "package": "./passkey",
+    "run": "^TestSignatureCounterRule$"
+  },
+  {
+    "name": "passkey zero counters are tolerated only while both are zero",
+    "file": "passkey/webauthn.go",
+    "before": "if stored == 0 && presented == 0 {",
+    "after": "if presented == 0 {",
+    "package": "./passkey",
+    "run": "^TestSignatureCounterRule$"
+  },
+  {
+    "name": "passkey client data names this origin",
+    "file": "passkey/webauthn.go",
+    "before": "if c.Type != ceremony || c.Origin != rp.origin || c.CrossOrigin {",
+    "after": "if c.Type != ceremony || c.CrossOrigin {",
+    "package": "./passkey",
+    "run": "^TestClientDataIsStrict$"
+  },
+  {
+    "name": "passkey client data names this ceremony",
+    "file": "passkey/webauthn.go",
+    "before": "if c.Type != ceremony || c.Origin != rp.origin || c.CrossOrigin {",
+    "after": "if c.Origin != rp.origin || c.CrossOrigin {",
+    "package": "./passkey",
+    "run": "^TestClientDataIsStrict$"
+  },
+  {
+    "name": "passkey client data refuses cross-origin frames",
+    "file": "passkey/webauthn.go",
+    "before": "if c.Type != ceremony || c.Origin != rp.origin || c.CrossOrigin {",
+    "after": "if c.Type != ceremony || c.Origin != rp.origin {",
+    "package": "./passkey",
+    "run": "^TestClientDataIsStrict$"
+  },
+  {
+    "name": "passkey authenticator data names this RP ID",
+    "file": "passkey/webauthn.go",
+    "before": "if !bytes.Equal(raw[:32], rp.idHash[:]) {",
+    "after": "if false {",
+    "package": "./passkey",
+    "run": "^TestAuthDataFlagsAndShape$"
+  },
+  {
+    "name": "passkey user presence is required",
+    "file": "passkey/webauthn.go",
+    "before": "if flags&flagUP == 0 || (requireUV && flags&flagUV == 0) {",
+    "after": "if requireUV && flags&flagUV == 0 {",
+    "package": "./passkey",
+    "run": "^TestAuthDataFlagsAndShape$"
+  },
+  {
+    "name": "passkey backup state needs backup eligibility",
+    "file": "passkey/webauthn.go",
+    "before": "if flags&flagBS != 0 && flags&flagBE == 0 {",
+    "after": "if false {",
+    "package": "./passkey",
+    "run": "^TestAuthDataFlagsAndShape$"
+  },
+  {
+    "name": "passkey passwordless sign-in requires user verification",
+    "file": "passkey/signin.go",
+    "before": "p, err := h.rp.parseAssertion(a, true)",
+    "after": "p, err := h.rp.parseAssertion(a, false)",
+    "package": "./passkey",
+    "run": "^TestPasswordlessRequiresUserVerification$"
+  },
+  {
+    "name": "passkey only none attestation",
+    "file": "passkey/webauthn.go",
+    "before": "if format != \"none\" || !okStatement || len(statement) != 0 || !okData {",
+    "after": "if _ = format; !okStatement || len(statement) != 0 || !okData {",
+    "package": "./passkey",
+    "run": "^TestOnlyNoneAttestationIsAccepted$"
+  },
+  {
+    "name": "passkey registration credential ID matches the authenticator data",
+    "file": "passkey/webauthn.go",
+    "before": "if !bytes.Equal(auth.credentialID, id) {",
+    "after": "if false && !bytes.Equal(auth.credentialID, id) {",
+    "package": "./passkey",
+    "run": "^TestRegistrationCredentialIDMustMatch$"
+  },
+  {
+    "name": "passkey assertion signature is checked",
+    "file": "passkey/webauthn.go",
+    "before": "if !key.verify(message, p.signature) {",
+    "after": "if !key.verify(message, p.signature) && false {",
+    "package": "./passkey",
+    "run": "^TestPasswordlessDoesNotRevealAccounts$"
+  },
+  {
+    "name": "passkey second step refuses another member's passkey",
+    "file": "passkey/signin.go",
+    "before": "if owner != member || (len(p.userHandle) > 0",
+    "after": "if owner < 0 || (len(p.userHandle) > 0",
+    "package": "./passkey",
+    "run": "^TestStepRefusesAnotherMembersPasskey$"
+  },
+  {
+    "name": "passkey passwordless sign-in needs a user handle",
+    "file": "passkey/signin.go",
+    "before": "if err == nil && len(p.userHandle) == 0 {",
+    "after": "if false {",
+    "package": "./passkey",
+    "run": "^TestPasswordlessNeedsTheUserHandle$"
+  },
+  {
+    "name": "passkey user handle must match the saved one",
+    "file": "passkey/signin.go",
+    "before": "(len(p.userHandle) > 0 && !bytes.Equal(p.userHandle, c.UserHandle))",
+    "after": "(len(p.userHandle) > 0 && !bytes.Equal(p.userHandle, p.userHandle))",
+    "package": "./passkey",
+    "run": "^TestPasswordlessNeedsTheUserHandle$"
+  },
+  {
+    "name": "passkey losing the counter update refuses sign-in",
+    "file": "passkey/signin.go",
+    "before": "\tif !recorded {\n\t\treturn errCounter",
+    "after": "\tif !recorded && false {\n\t\treturn errCounter",
+    "package": "./passkey",
+    "run": "^TestLosingTheCounterRaceRefusesSignIn$"
+  },
+  {
+    "name": "passkey counter regression is reported",
+    "file": "passkey/signin.go",
+    "before": "\t\t\th.config.Hooks.Suspicious(r, member, c.ID)\n",
+    "after": "",
+    "package": "./passkey",
+    "run": "^TestSignatureCounters$"
+  },
+  {
+    "name": "passkey challenges are single use",
+    "file": "passkey/challenge.go",
+    "before": "\tdelete(l.entries, key)\n\tif !ok {\n\t\treturn pending{}, false",
+    "after": "\tif !ok {\n\t\treturn pending{}, false",
+    "package": "./passkey",
+    "run": "^TestChallengeIsSingleUse$"
+  },
+  {
+    "name": "passkey challenges are bound to the browser",
+    "file": "passkey/challenge.go",
+    "before": "subtle.ConstantTimeCompare(entry.binding[:], want[:]) != 1 || ",
+    "after": "subtle.ConstantTimeCompare(want[:], want[:]) != 1 || ",
+    "package": "./passkey",
+    "run": "^TestChallengeRefusesWrongBrowserPurposeAndExpiry$"
+  },
+  {
+    "name": "passkey challenges expire",
+    "file": "passkey/challenge.go",
+    "before": "|| !now.Before(entry.expires) {",
+    "after": "{",
+    "package": "./passkey",
+    "run": "^TestChallengeRefusesWrongBrowserPurposeAndExpiry$"
+  },
+  {
+    "name": "passkey step tickets run out of attempts",
+    "file": "passkey/challenge.go",
+    "before": "\tentry.remaining--\n",
+    "after": "",
+    "package": "./passkey",
+    "run": "^TestTicketAttemptsRunOut$"
+  },
+  {
+    "name": "passkey ledger is bounded",
+    "file": "passkey/challenge.go",
+    "before": "\t\tif len(l.entries) >= l.limit {\n\t\t\treturn nil, errBusy",
+    "after": "\t\tif false {\n\t\t\treturn nil, errBusy",
+    "package": "./passkey",
+    "run": "^TestLedgerIsBoundedAndPrunesExpired$"
+  },
+  {
+    "name": "passkey COSE algorithm matches the key type",
+    "file": "passkey/cose.go",
+    "before": "case kty == ktyEC2 && alg == algES256:",
+    "after": "case kty == ktyEC2:",
+    "package": "./passkey",
+    "run": "^TestCOSERefusesMalformedAndUnsupportedKeys$"
+  },
+  {
+    "name": "passkey RSA keys of at least 2048 bits",
+    "file": "passkey/cose.go",
+    "before": "if bits := modulus.BitLen(); bits < minRSABits || bits > maxRSABits {",
+    "after": "if bits := modulus.BitLen(); bits > maxRSABits {",
+    "package": "./passkey",
+    "run": "^TestCOSERefusesMalformedAndUnsupportedKeys$"
+  },
+  {
+    "name": "passkey CBOR refuses duplicate map keys",
+    "file": "passkey/cbor.go",
+    "before": "if _, seen := out[key]; seen {",
+    "after": "if false {",
+    "package": "./passkey",
+    "run": "^TestCBORRefusesWhatWebAuthnNeverSends$"
+  },
+  {
+    "name": "passkey CBOR depth is limited",
+    "file": "passkey/cbor.go",
+    "before": "if depth > maxCBORDepth {",
+    "after": "if depth > 100 {",
+    "package": "./passkey",
+    "run": "^TestCBORRefusesWhatWebAuthnNeverSends$"
+  },
+  {
+    "name": "passkey CBOR lengths fit the input",
+    "file": "passkey/cbor.go",
+    "before": "if arg > uint64(remaining) {",
+    "after": "if arg > uint64(remaining) && false {",
+    "package": "./passkey",
+    "run": "^TestCBORRefusesWhatWebAuthnNeverSends$"
+  },
+  {
+    "name": "passkey RP ID is never an IP address",
+    "file": "passkey/webauthn.go",
+    "before": "net.ParseIP(host) == nil && ",
+    "after": "net.ParseIP(\"\") == nil && ",
+    "package": "./passkey",
+    "run": "^TestRelyingPartyComesFromThePublicURL$"
+  },
+  {
+    "name": "passkey routes stay absent while off",
+    "file": "passkey/http.go",
+    "before": "func (h *HTTP) Enabled() bool { return h != nil && h.turnedOn }",
+    "after": "func (h *HTTP) Enabled() bool { return h != nil }",
+    "package": "./passkey",
+    "run": "^TestOffByDefaultAndInvisible$"
+  },
+  {
+    "name": "passkey sign-in button only with passwordless on",
+    "file": "passkey/http.go",
+    "before": "\tif !h.Passwordless() {\n\t\treturn \"\"",
+    "after": "\tif !h.Enabled() {\n\t\treturn \"\"",
+    "package": "./passkey",
+    "run": "^TestOnlyTheTurnedOnModesWork$"
+  },
+  {
+    "name": "passkey members without passkeys skip the step",
+    "file": "passkey/http.go",
+    "before": "\tif len(credentials) == 0 {\n\t\treturn \"\", false, nil\n\t}\n",
+    "after": "\t_ = credentials\n",
+    "package": "./passkey",
+    "run": "^TestMemberWithoutPasskeyKeepsTheirUsualSignIn$"
+  },
+  {
+    "name": "passkey forms need the CSRF token",
+    "file": "passkey/http.go",
+    "before": "!token.Equal(r.PostForm.Get(\"csrf\"), csrf)",
+    "after": "!token.Equal(csrf, csrf)",
+    "package": "./passkey",
+    "run": "^TestFormsNeedTheCSRFToken$"
+  },
+  {
+    "name": "passkey rate limit hook is honoured",
+    "file": "passkey/signin.go",
+    "before": "return h.config.Hooks.Allow == nil || h.config.Hooks.Allow(r)",
+    "after": "return true",
+    "package": "./passkey",
+    "run": "^TestRateLimitHook$"
+  },
+  {
+    "name": "passkey sign-in attempts are limited per member",
+    "file": "passkey/signin.go",
+    "before": "\t\tif ok, _ := h.attempts.Allow(key); !ok {",
+    "after": "\t\tif ok := true; !ok {",
+    "package": "./passkey",
+    "run": "^TestBuiltInAttemptLimitPerMember$"
+  },
+  {
+    "name": "passkey recovery code must be accepted by the store",
+    "file": "passkey/signin.go",
+    "before": "\tif !used {\n",
+    "after": "\tif !used && false {\n",
+    "package": "./passkey",
+    "run": "^TestRecoveryCodeFinishesTheStepOnce$"
+  },
+  {
+    "name": "passkey adding needs the current password",
+    "file": "passkey/account.go",
+    "before": "if h.confirmPassword(r, member) != nil {",
+    "after": "if false {",
+    "package": "./passkey",
+    "run": "^TestRegistrationIsStrict$"
+  },
+  {
+    "name": "passkey later passkeys share the user handle",
+    "file": "passkey/account.go",
+    "before": "\tif len(existing) > 0 {\n\t\thandle = existing[0].UserHandle",
+    "after": "\tif false {\n\t\thandle = existing[0].UserHandle",
+    "package": "./passkey",
+    "run": "^TestLaterPasskeysShareTheHandle$"
+  },
+  {
+    "name": "passkey last passkey kept when it is the only way in",
+    "file": "passkey/account.go",
+    "before": "\t\tkeepLast = !other\n",
+    "after": "\t\tkeepLast = other && false\n",
+    "package": "./passkey",
+    "run": "^TestRemovingTheLastPasskey$"
+  },
+  {
+    "name": "passkeytest memory store keeps the last passkey",
+    "file": "passkey/passkeytest/memory.go",
+    "before": "if keepLast && count <= 1 {",
+    "after": "if keepLast && count < 1 {",
+    "package": "./passkey",
+    "run": "^TestStoreContract$"
+  },
+  {
+    "name": "passkeytest memory store counter is compare and set",
+    "file": "passkey/passkeytest/memory.go",
+    "before": "if bytes.Equal(c.ID, id) && c.SignCount == previous {",
+    "after": "if bytes.Equal(c.ID, id) {",
+    "package": "./passkey",
+    "run": "^TestStoreContract$"
+  },
+  {
+    "name": "passkeytest memory store refuses duplicate IDs",
+    "file": "passkey/passkeytest/memory.go",
+    "before": "\t\t\treturn passkey.ErrDuplicate\n",
+    "after": "\t\t\tbreak\n",
+    "package": "./passkey",
+    "run": "^TestStoreContract$"
+  },
+  {
+    "name": "passkeytest memory store uses a recovery code once",
+    "file": "passkey/passkeytest/memory.go",
+    "before": "\t\tm.codes[member] = slices.Delete(codes, i, i+1)\n",
+    "after": "",
+    "package": "./passkey",
+    "run": "^TestStoreContract$"
+  }
+]

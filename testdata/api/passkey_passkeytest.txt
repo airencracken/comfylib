@@ -1,0 +1,65 @@
+package passkeytest // import "github.com/airencracken/comfylib/passkey/passkeytest"
+
+const (
+	ES256 = -7
+	EdDSA = -8
+	RS256 = -257
+)
+
+const (
+	MemberA int64 = 1
+	MemberB int64 = 2
+)
+
+func CheckRecovery(t *testing.T, open func(t *testing.T) passkey.RecoveryCodes)
+
+func CheckStore(t *testing.T, open func(t *testing.T) passkey.Store)
+
+func Encode(v any) []byte
+
+type Authenticator struct {
+	Origin string
+
+	Algorithm int
+
+	UserVerified bool
+
+	CounterStep uint32
+
+	Edit func(clientData, authData []byte) ([]byte, []byte)
+	// contains filtered or unexported fields
+}
+
+func NewAuthenticator(origin string) *Authenticator
+
+func (a *Authenticator) Clone() *Authenticator
+
+func (a *Authenticator) Count() int
+
+func (a *Authenticator) Create(options []byte) ([]byte, error)
+
+func (a *Authenticator) Get(options []byte) ([]byte, error)
+
+func (a *Authenticator) SetCounter(counter uint32)
+
+type Memory struct {
+	// contains filtered or unexported fields
+}
+
+func NewMemory() *Memory
+
+func (m *Memory) Add(_ context.Context, member int64, c passkey.Credential) error
+
+func (m *Memory) Credentials(_ context.Context, member int64) ([]passkey.Credential, error)
+
+func (m *Memory) Find(_ context.Context, id []byte) (int64, passkey.Credential, error)
+
+func (m *Memory) RecordUse(_ context.Context, id []byte, previous, next uint32, at time.Time) (bool, error)
+
+func (m *Memory) RecoveryCodesLeft(_ context.Context, member int64) (int, error)
+
+func (m *Memory) Remove(_ context.Context, member int64, id []byte, keepLast bool) (bool, error)
+
+func (m *Memory) ReplaceRecoveryCodes(_ context.Context, member int64, digests []string) error
+
+func (m *Memory) UseRecoveryCode(_ context.Context, member int64, digest string) (bool, error)

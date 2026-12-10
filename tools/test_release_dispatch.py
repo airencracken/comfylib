@@ -71,7 +71,7 @@ class DispatchTests(unittest.TestCase):
 
 
 # The oldest release on each Go line with the standard library fixes the
-# apps' vulnerability scans require (GO-2026-7037 to GO-2026-7052).
+# apps' vulnerability scans require (GO-2026-7037, 7039, 7049, 7051, 7052).
 PATCHED_GO={26:12,27:5}
 
 

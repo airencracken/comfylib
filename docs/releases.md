@@ -2,7 +2,7 @@
 
 ## 0.15.1
 
-- The shared workflows build with Go 1.26.12, which fixes standard library vulnerabilities in `net/http`, `mime/multipart` and `encoding/json/v2` (GO-2026-7037 to GO-2026-7052) that the apps' vulnerability scans reach. The release-dispatch contract now accepts any exact Go release that has these fixes (1.26.12 or later on 1.26, 1.27.5 or later on 1.27) instead of requiring 1.26.11, so apps can move to patched Go without a matching comfylib change each time.
+- The shared workflows build with Go 1.26.12, which fixes the standard library vulnerabilities in `net/http` and `mime/multipart` that the apps' vulnerability scans reach (GO-2026-7037, 7039, 7049, 7051 and 7052). GO-2026-7038 in `encoding/json/v2` is fixed only in Go 1.27.5; no app reaches it. The release-dispatch contract now accepts any exact Go release that has these fixes (1.26.12 or later on 1.26, 1.27.5 or later on 1.27) instead of requiring 1.26.11, so apps can move to patched Go without a matching comfylib change each time.
 
 ## 0.15.0
 

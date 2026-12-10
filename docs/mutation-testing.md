@@ -61,6 +61,25 @@ Use the same variable in both targets so a new table cannot be checked by one
 and forgotten by the other. comfylib's own `make check` runs
 `make test-mutation-anchors` first.
 
+## Sharding in CI
+
+`--shard I/N` runs only the entries whose position across all the tables,
+counted from 0, leaves remainder I when divided by N. Shards `0/N` to
+`N-1/N` together test every entry exactly once, so a CI matrix can spread a
+long table over parallel jobs without dropping any:
+
+```yaml
+strategy:
+  matrix:
+    shard: [0, 1, 2]
+steps:
+  - run: python3 scripts/comfy.py mutate --shard "${{ matrix.shard }}/3" mutations/*.json
+```
+
+`--check` ignores `--shard` and always checks every entry. `tools/fuzz.sh`
+takes the same `I/N` after its fuzz time and runs each of its targets for the
+full time.
+
 ## Adoption
 
 Every app with mutation tables should add the target: Folkweave, Imvault,

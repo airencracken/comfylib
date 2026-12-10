@@ -235,6 +235,9 @@ Limitations:
 - A credential ID is not a secret. Someone holding one can learn, from the
   per-member attempt limit, that it is saved here, but not whose it is.
 - Passkey recovery codes are separate from authenticator recovery codes.
+- The per-member attempt limit also applies to passwordless sign-in, so
+  someone holding a member's credential ID can use up that member's passkey
+  attempts for 15 minutes. Password sign-in is unaffected.
 
 ## Why no WebAuthn library
 

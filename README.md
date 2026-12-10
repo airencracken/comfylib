@@ -7,7 +7,7 @@ The core module uses only the Go standard library. Each app pins an exact
 version. The optional [`oidc`](oidc/README.md) module is versioned separately
 and carries its own dependencies.
 
-Build with Go 1.26.11 or later on 1.26, or Go 1.27.4 or later on 1.27.
+Build with Go 1.26.12 or later on 1.26, or Go 1.27.5 or later on 1.27.
 
 ## Packages
 

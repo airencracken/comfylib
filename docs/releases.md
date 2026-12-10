@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.15.1
+
+- The shared workflows build with Go 1.26.12, which fixes standard library vulnerabilities in `net/http`, `mime/multipart` and `encoding/json/v2` (GO-2026-7037 to GO-2026-7052) that the apps' vulnerability scans reach. The release-dispatch contract now accepts any exact Go release that has these fixes (1.26.12 or later on 1.26, 1.27.5 or later on 1.27) instead of requiring 1.26.11, so apps can move to patched Go without a matching comfylib change each time.
+
 ## 0.15.0
 
 - `tools/mutate.py --shard I/N` and `tools/fuzz.sh FUZZTIME I/N` split mutation entries and fuzz targets across parallel CI jobs; the shards together run every entry and target once. comfylib's own CI now runs its checks as parallel jobs. See [mutation tables](mutation-testing.md#sharding-in-ci).

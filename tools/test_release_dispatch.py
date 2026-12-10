@@ -59,6 +59,28 @@ class DispatchTests(unittest.TestCase):
         for path in (ROOT/'.github/workflows').glob('*.yml'):
             source=path.read_text()
             for line in source.splitlines():
-                if 'go-version:' in line:self.assertRegex(line,r'''go-version: ['"]1\.26\.11['"]''')
+                if 'go-version:' in line:self.assertTrue(patched_go(line),f'{path.name}: {line.strip()} names no exact patched Go release')
+
+    def test_patched_go_needs_an_exact_release_with_the_known_fixes(self):
+        for good in ('go-version: "1.26.12"',"go-version: '1.26.13'",'go-version: "1.27.5"','go-version: "1.27.10"','go-version: "1.28.0"'):
+            self.assertTrue(patched_go(good),good)
+        for bad in ('go-version: "1.26.11"','go-version: "1.27.4"','go-version: "1.26"','go-version: "1.26.x"','go-version: stable',
+                    'go-version: "1.25.20"','go-version: "1.26.12 "','go-version: "1.26.012"','go-version: "１.26.12"','go-version: "1.26.12"x',
+                    'go-version: "1.26.12\n"','go-version-file: go.mod'):
+            self.assertFalse(patched_go(bad),bad)
+
+
+# The oldest release on each Go line with the standard library fixes the
+# apps' vulnerability scans require (GO-2026-7037 to GO-2026-7052).
+PATCHED_GO={26:12,27:5}
+
+
+def patched_go(line):
+    """Whether a workflow's go-version line pins an exact, patched Go release."""
+    match=re.fullmatch(r'''\s*go-version: (['"])1\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\1''',line,re.ASCII)
+    if match is None:return False
+    minor,patch=int(match[2]),int(match[3])
+    if minor in PATCHED_GO:return patch>=PATCHED_GO[minor]
+    return minor>max(PATCHED_GO)
 
 if __name__=='__main__':unittest.main(verbosity=2)

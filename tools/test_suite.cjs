@@ -26,3 +26,26 @@ test('navigation and theme choices dismiss an open menu',()=>{
  f.events.click({target:{closest(selector){return selector==='a'?{}:null;}}});assert.equal(f.menu.open,false);
  f.menu.open=true;f.events.change({target:{closest(){return {};}}});assert.equal(f.menu.open,false);
 });
+
+test('Jump search routes keep configured path prefixes and escape every term', () => {
+  const code = fs.readFileSync(path.join(__dirname, '../ui/suite.js'), 'utf8');
+  const start = code.indexOf('const searchRoutes =');
+  const end = code.indexOf('const openJump =', start);
+  const target = vm.runInNewContext(code.slice(start, end) + '\nsearchTarget', { URL });
+  for (const [id, route, limit] of [['imvault', 'gallery', 200], ['tidings', '', 300],
+    ['songstead', 'search', 200], ['witmoot', 'search', 100], ['folkweave', 'search', 120]]) {
+    const base = 'https://apps.example.org:8443/my%20place/';
+    for (const text of ['Café & friends', '#tag?view=saved', 'a'.repeat(limit)]) {
+      const url = new URL(target(id, base, text));
+      assert.equal(url.origin, 'https://apps.example.org:8443');
+      assert.equal(url.pathname, '/my%20place/' + route);
+      assert.deepEqual(url.searchParams.getAll('q'), [text]);
+      assert.equal(url.searchParams.get('view'), id === 'tidings' ? 'search' : null);
+    }
+    assert.equal(target(id, base, 'x'.repeat(limit + 1)), null);
+    for (const unsafe of ['data:text/plain,bad', '//host/', 'https://a:b@host/', 'https://host/?token=test', 'bad']) {
+      assert.equal(target(id, unsafe, 'private'), null);
+    }
+  }
+  assert.equal(target('unknown', 'https://example.org', 'private'), null);
+});

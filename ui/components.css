@@ -333,3 +333,12 @@ dialog.comfy-jump input {
 .comfy-jump p[role="status"] { color: inherit; font: inherit; margin: 0; }
 @media(max-width: 520px), (pointer: coarse) { .comfy-jump footer span { display: none; } }
 @media(forced-colors: active) { .comfy-jump a[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; } }
+.comfy-jump .comfy-search-in:not([hidden]) { display: flex; flex-wrap: wrap; gap: .4rem; padding: .75rem 1rem; align-items: center; border-top: 1px solid var(--comfy-border); overflow: auto; }
+.comfy-search-in span { color: var(--comfy-muted); font: 500 .84rem/1.4 var(--comfy-font); }
+.comfy-jump .comfy-search-in button { font-size: .86rem; min-height: 2.25rem; padding: .35rem .65rem; }
+.comfy-search-in button:disabled { opacity: .65; cursor: not-allowed; }
+@media(max-width: 480px) {
+  .comfy-jump > div:first-child { flex-wrap: wrap; padding: .7rem; gap: .4rem; }
+  dialog.comfy-jump input { flex-basis: 100%; }
+  .comfy-jump > div:first-child button:last-child { margin-left: auto; }
+}

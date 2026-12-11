@@ -77,6 +77,26 @@
     return pages.concat(apps);
   };
 
+  // Deep links are fixed read-only routes under the configured app prefix.
+  // Never turn arbitrary typed paths into cross-app navigation.
+  const shortcuts = new Map([
+    ['imvault', [['Moments', 'moments'], ['Albums', 'albums'], ['Favorites', 'favorites'], ['Upload', 'upload']]],
+    ['tidings', [['Discover sources', 'discover'], ['Link radar', 'radar'], ['Highlights', 'highlights'], ['Followed stories', 'following']]],
+    ['songstead', [['Listening queue', 'queue'], ['Playlists', 'playlists'], ['Monthly look back', 'look-back'], ['Recommend music', 'recommendations/new']]],
+    ['folkweave', [['Catch up', 'catch-up'], ['On this day', 'on-this-day'], ['Saved posts', 'saved'], ['Replies', 'replies']]],
+    ['witmoot', [['Unread discussions', 'recent/unread'], ['Mentions', 'recent/mentions'], ['Bookmarks', 'bookmarks'], ['Members', 'members']]],
+  ]);
+
+  const appShortcuts = links => links.flatMap(link => {
+    const name = link.textContent.trim();
+    const id = link.dataset.comfyTarget;
+    return shortcuts.get(id).map(([label, path]) => {
+      const url = new URL(link.href);
+      url.pathname = url.pathname.replace(/\/+$/, '') + '/' + path;
+      return { label, group: name, href: url.href, words: (name + ' ' + label).toLowerCase() };
+    });
+  });
+
   const jumpResults = (items, trigger, query) => {
     if (!query) return items;
     const words = query.toLowerCase().split(/\s+/);
@@ -91,6 +111,26 @@
       }
     }
     return matches;
+  };
+
+  // Read only the configured app menu. Building choices is local. Construct
+  // the destination URL on activation so typed terms never appear in links
+  // that a browser might prefetch.
+  const searchRoutes = new Map([
+    ['tidings', ['', 300]], ['imvault', ['gallery', 200]], ['songstead', ['search', 200]],
+    ['folkweave', ['search', 120]], ['witmoot', ['search', 100]],
+  ]);
+
+  const searchTarget = (id, address, query) => {
+    const route = searchRoutes.get(id);
+    if (!route || !query || [...query].length > route[1]) return null;
+    let url;
+    try { url = new URL(address); } catch { return null; }
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) return null;
+    url.pathname = url.pathname.replace(/\/+$/, '') + '/' + route[0];
+    if (id === 'tidings') url.searchParams.set('view', 'search');
+    url.searchParams.set('q', query);
+    return url.href;
   };
 
   const openJump = trigger => {
@@ -129,7 +169,44 @@
     const help = create('span', 'Up and down to choose · Enter to open');
     const footer = create('footer');
     footer.append(status, help);
-    dialog.append(top, list, footer);
+    const targets = [...trigger.closest('header').querySelectorAll('.comfy-apps a[data-comfy-target], [data-comfy-menu] a[data-comfy-target]')]
+      .filter(link => link.dataset.comfyTarget !== app && searchTarget(link.dataset.comfyTarget, link.href, 'test'));
+    const actions = appShortcuts(targets);
+    const other = create('div');
+    other.className = 'comfy-search-in';
+    other.hidden = true;
+    if (actions.length) input.placeholder = 'Find a page or type @ for app shortcuts';
+    const prompt = create('span', 'Search in');
+    other.append(prompt);
+    for (const link of targets) {
+      const id = link.dataset.comfyTarget;
+      const name = link.textContent.trim();
+      const choice = create('button', name);
+      choice.type = 'button';
+      choice.setAttribute('aria-label', 'Search in ' + name);
+      choice.addEventListener('click', () => {
+        const href = searchTarget(id, link.href, input.value.trim());
+        if (!href) return;
+        const anchor = create('a');
+        anchor.href = href;
+        anchor.rel = 'noreferrer';
+        anchor.click();
+        dialog.close();
+      });
+      other.append(choice);
+    }
+    if (actions.length) {
+      const browse = create('button', '@ Apps');
+      browse.type = 'button';
+      browse.setAttribute('aria-label', 'Browse app shortcuts');
+      browse.addEventListener('click', () => {
+        input.value = input.value.startsWith('@') ? '' : '@';
+        render();
+        input.focus();
+      });
+      top.insertBefore(browse, close);
+    }
+    dialog.append(top, list, other, footer);
     let selected = 0;
     const select = index => {
       const options = list.children;
@@ -142,7 +219,18 @@
       option.scrollIntoView({ block: 'nearest' });
     };
     const render = () => {
-      const matches = jumpResults(items, trigger, input.value.trim());
+      const query = input.value.trim();
+      const shortcutMode = actions.length && query.startsWith('@');
+      const terms = query.slice(1).trim().toLowerCase().split(/\s+/);
+      const matches = shortcutMode ? actions.filter(item => terms.every(word => item.words.includes(word)))
+        : jumpResults(items, trigger, query);
+      other.hidden = !query || !targets.length || !!shortcutMode;
+      for (let i = 0; i < targets.length; i++) {
+        const limit = searchRoutes.get(targets[i].dataset.comfyTarget)[1];
+        const button = other.children[i + 1];
+        button.disabled = [...query].length > limit;
+        button.title = button.disabled ? 'Shorten your search to ' + limit + ' characters' : 'Open ' + button.textContent;
+      }
       input.removeAttribute('aria-activedescendant');
       list.replaceChildren(...matches.map((item, index) => {
         const row = create('a');
@@ -158,7 +246,7 @@
       help.hidden = matches.length < 2;
       list.scrollTop = 0;
       select(0);
-      status.textContent = matches.length ? matches.length + (matches.length === 1 ? ' result' : ' results') : 'No matching pages or apps. Try a shorter name.';
+      status.textContent = matches.length ? matches.length + (matches.length === 1 ? ' result' : ' results') : other.hidden ? 'No matching pages or apps. Try a shorter name.' : 'No matching pages or apps. Choose a search destination.';
     };
     input.addEventListener('input', render);
     input.addEventListener('keydown', event => {

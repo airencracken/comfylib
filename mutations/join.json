@@ -57,25 +57,25 @@
   },
   {
     "name": "join the default cap is 50",
-    "file": "join/requests.go",
-    "before": "\t\tcfg.Limit = DefaultLimit",
-    "after": "\t\tcfg.Limit = 1000",
+    "file": "join/limits.go",
+    "before": "func DefaultLimits() Limits { return Limits{Waiting: DefaultLimit, PerHour: DefaultPerHour} }",
+    "after": "func DefaultLimits() Limits { return Limits{Waiting: 1000, PerHour: DefaultPerHour} }",
     "package": "./join",
     "run": "^TestPausedFormAndRateLimit$"
   },
   {
     "name": "join the queue pauses at the cap",
     "file": "join/requests.go",
-    "before": "return n >= q.cfg.Limit, err",
-    "after": "return n > q.cfg.Limit, err",
+    "before": "return n >= l.Waiting, err",
+    "after": "return n > l.Waiting, err",
     "package": "./join",
     "run": "^TestPausedRevealsNoUsernames$"
   },
   {
     "name": "join a paused form refuses before checking the username",
     "file": "join/requests.go",
-    "before": "\tif paused {\n\t\treturn NewAccount{}, ErrPaused",
-    "after": "\tif paused && false {\n\t\treturn NewAccount{}, ErrPaused",
+    "before": "\tif paused {\n\t\treturn Limits{}, ErrPaused",
+    "after": "\tif paused && false {\n\t\treturn Limits{}, ErrPaused",
     "package": "./join",
     "run": "^TestPausedRevealsNoUsernames$"
   },
@@ -106,8 +106,8 @@
   {
     "name": "join approval refuses expired requests",
     "file": "join/requests.go",
-    "before": "ok, err := q.cfg.Store.Approve(ctx, key, q.since())",
-    "after": "ok, err := q.cfg.Store.Approve(ctx, key, time.Time{})",
+    "before": "ok, err := q.cfg.Store.Approve(ctx, key, approver, q.now(), q.since())",
+    "after": "ok, err := q.cfg.Store.Approve(ctx, key, approver, q.now(), time.Time{})",
     "package": "./join",
     "run": "^TestExpiry$"
   },
@@ -123,7 +123,7 @@
     "name": "join decline decisions decline",
     "file": "join/requests.go",
     "before": "\tcase Decline:\n\t\treturn q.Decline(ctx, d.Key)",
-    "after": "\tcase Decline:\n\t\treturn q.Approve(ctx, d.Key)",
+    "after": "\tcase Decline:\n\t\treturn q.Approve(ctx, d.Key, owner)",
     "package": "./join",
     "run": "^TestDecideDispatches$"
   },
@@ -170,8 +170,8 @@
   {
     "name": "join requests are rate limited per client",
     "file": "join/http.go",
-    "before": "if ok, _ := p.cfg.Limiter.Allow(\"join:\" + p.cfg.RateKey(r)); !ok {",
-    "after": "if ok, _ := p.cfg.Limiter.Allow(\"join:\" + p.cfg.RateKey(r)); !ok && ok {",
+    "before": "\tif !allowed {",
+    "after": "\tif !allowed && false {",
     "package": "./join",
     "run": "^TestPausedFormAndRateLimit$"
   },
@@ -366,5 +366,181 @@
     "after": "Requested: q.now(), Identity: s.Identity}",
     "package": "./join",
     "run": "^TestSubmitMakesAPendingAccount$"
+  },
+  {
+    "name": "join approval records the approving owner",
+    "file": "join/requests.go",
+    "before": "q.cfg.Store.Approve(ctx, key, approver, q.now(), q.since())",
+    "after": "q.cfg.Store.Approve(ctx, key, 0, q.now(), q.since())",
+    "package": "./join",
+    "run": "^TestApprovalKeepsTheRecord$"
+  },
+  {
+    "name": "join approval records when it happened",
+    "file": "join/requests.go",
+    "before": "q.cfg.Store.Approve(ctx, key, approver, q.now(), q.since())",
+    "after": "q.cfg.Store.Approve(ctx, key, approver, time.Time{}, q.since())",
+    "package": "./join",
+    "run": "^TestApprovalKeepsTheRecord$"
+  },
+  {
+    "name": "join approval needs an owner id",
+    "file": "join/requests.go",
+    "before": "\tif approver <= 0 {",
+    "after": "\tif approver < 0 {",
+    "package": "./join",
+    "run": "^TestApprovalKeepsTheRecord$"
+  },
+  {
+    "name": "join an account never approves itself",
+    "file": "join/requests.go",
+    "before": "if !validKey(key) || approver == key.ID {",
+    "after": "if !validKey(key) {",
+    "package": "./join",
+    "run": "^TestApprovalKeepsTheRecord$"
+  },
+  {
+    "name": "join the reference store keeps the message on approval",
+    "file": "join/jointest/memory.go",
+    "before": "\ta.Request.Nonce = \"\"\n",
+    "after": "\ta.Request.Nonce, a.Request.Message = \"\", \"\"\n",
+    "package": "./join",
+    "run": "^TestApprovalKeepsTheRecord$"
+  },
+  {
+    "name": "join the store contract checks the record kept on approval",
+    "file": "join/jointest/contract.go",
+    "before": "if !ok || got != want || !got.JoinedByRequest() {",
+    "after": "if !ok || got.State != join.Member {",
+    "package": "./join/jointest",
+    "run": "^TestCheckStoreCatchesBrokenStores$"
+  },
+  {
+    "name": "join submit hands the store the owner's cap",
+    "file": "join/requests.go",
+    "before": "q.cfg.Store.Create(ctx, account, limits.Waiting)",
+    "after": "q.cfg.Store.Create(ctx, account, limits.Waiting*0+DefaultLimit)",
+    "package": "./join",
+    "run": "^TestCreateGetsTheOwnersCap$"
+  },
+  {
+    "name": "join limits refuse more than 1000 waiting",
+    "file": "join/limits.go",
+    "before": "l.Waiting <= MaxWaiting",
+    "after": "l.Waiting <= MaxWaiting+1",
+    "package": "./join",
+    "run": "^TestParseLimitsBounds$"
+  },
+  {
+    "name": "join limits refuse no waiting requests",
+    "file": "join/limits.go",
+    "before": "l.Waiting >= MinWaiting",
+    "after": "l.Waiting >= 0",
+    "package": "./join",
+    "run": "^TestParseLimitsBounds$"
+  },
+  {
+    "name": "join limits refuse more than 60 an hour",
+    "file": "join/limits.go",
+    "before": "l.PerHour <= MaxPerHour",
+    "after": "l.PerHour <= MaxPerHour+1",
+    "package": "./join",
+    "run": "^TestParseLimitsBounds$"
+  },
+  {
+    "name": "join limits refuse no requests an hour",
+    "file": "join/limits.go",
+    "before": "l.PerHour >= MinPerHour",
+    "after": "l.PerHour >= 0",
+    "package": "./join",
+    "run": "^TestParseLimitsBounds$"
+  },
+  {
+    "name": "join limits are plain decimal digits",
+    "file": "join/limits.go",
+    "before": "strings.Trim(raw, \"0123456789\") != \"\"",
+    "after": "false && strings.Trim(raw, \"0123456789\") != \"\"",
+    "package": "./join",
+    "run": "^TestParseLimitsBounds$"
+  },
+  {
+    "name": "join the limits form refuses repeated fields",
+    "file": "join/limits.go",
+    "before": "if len(values[FieldWaiting]) > 1 || len(values[FieldPerHour]) > 1 {",
+    "after": "if false && len(values[FieldWaiting]) > 1 || len(values[FieldPerHour]) > 1 {",
+    "package": "./join",
+    "run": "^TestParseLimitsBounds$"
+  },
+  {
+    "name": "join limits outside the bounds fall back to the defaults",
+    "file": "join/requests.go",
+    "before": "\tif !l.Valid() {\n\t\tq.cfg.Log.Error",
+    "after": "\tif false && !l.Valid() {\n\t\tq.cfg.Log.Error",
+    "package": "./join",
+    "run": "^TestLimitsOutsideTheBoundsFallBackToTheDefaults$"
+  },
+  {
+    "name": "join a new hourly rate applies without a restart",
+    "file": "join/http.go",
+    "before": "if p.window == nil || p.perHour != limits.PerHour {",
+    "after": "if p.window == nil {",
+    "package": "./join",
+    "run": "^TestHourlyRateTakesEffectAtOnce$"
+  },
+  {
+    "name": "join closed refuses invitations",
+    "file": "join/request.go",
+    "before": "return m == ModeOpen || m == ModeRequests || m == ModeInviteOnly",
+    "after": "return m.Valid()",
+    "package": "./join",
+    "run": "^TestModesAndInvitations$"
+  },
+  {
+    "name": "join only requests mode accepts requests",
+    "file": "join/request.go",
+    "before": "func (m Mode) AcceptsRequests() bool { return m == ModeRequests }",
+    "after": "func (m Mode) AcceptsRequests() bool { return m == ModeRequests || m == ModeOpen }",
+    "package": "./join",
+    "run": "^TestModesAndInvitations$"
+  },
+  {
+    "name": "join the taken text follows the app",
+    "file": "join/requests.go",
+    "before": "\t\treturn q.cfg.Taken",
+    "after": "\t\treturn err.Error()",
+    "package": "./join",
+    "run": "^TestTakenTextFollowsTheApp$"
+  },
+  {
+    "name": "join the form shows the app's taken text",
+    "file": "join/http.go",
+    "before": "Error: p.q.Text(err)})",
+    "after": "Error: err.Error()})",
+    "package": "./join",
+    "run": "^TestTakenTextFollowsTheApp$"
+  },
+  {
+    "name": "join only approved members show a record",
+    "file": "join/request.go",
+    "before": "return r.State == Member && !r.Approved.IsZero()",
+    "after": "return r.State == Member",
+    "package": "./join",
+    "run": "^TestRecordShowsHowAMemberJoined$"
+  },
+  {
+    "name": "join the record says when the approver is gone",
+    "file": "join/forms.go",
+    "before": "Gone: r.Request.Approver <= 0,",
+    "after": "Gone: false,",
+    "package": "./join",
+    "run": "^TestRecordShowsHowAMemberJoined$"
+  },
+  {
+    "name": "join the record cleans the approver's name",
+    "file": "join/forms.go",
+    "before": "Approver: plaintext.Line(r.Approver, 80),",
+    "after": "Approver: r.Approver,",
+    "package": "./join",
+    "run": "^TestRecordShowsHowAMemberJoined$"
   }
 ]

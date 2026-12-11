@@ -26,7 +26,7 @@ Build with Go 1.26.12 or later on 1.26, or Go 1.27.5 or later on 1.27.
 | [`displaytime`](displaytime) | Validates and formats saved account timezones, and reads `datetime-local` form values in them. See [display time](docs/display-time.md). |
 | [`health`](health) | Serves `/healthz` with a validated `Comfyware-Version` header and checks it with a hardened client. See [health checks](docs/health.md). |
 | [`invitation`](invitation) | Reports whether an invitation is open, revoked, expired or used up. |
-| [`join`](join) | Requests to join: a pending account with a message to the owners, a waiting page instead of the app, the owners' queue, badge and email, a cap and rate limit. Apps keep the pending state on their users table. See [requests to join](docs/join-requests.md). |
+| [`join`](join) | Requests to join: a pending account with a message to the owners, a waiting page instead of the app, the owners' queue, badge and email, a cap and rate limit owners can change, and a record of who approved each member. Apps keep the pending state on their users table. See [requests to join](docs/join-requests.md). |
 | [`join/jointest`](join/jointest) | An in-memory pending-account store and contract checks for an app's store and routes. |
 | [`keyfile`](keyfile) | Loads a key from its own file and creates it atomically on first use. |
 | [`navigation`](navigation) | Validates local return URLs and preserves list and detail anchors. |

@@ -14,6 +14,42 @@ the same pinned module.
 The OpenID Connect adapter lives in the separate
 [`oidc` module](../oidc/README.md).
 
+## Jump to
+
+Use the **Jump to** button or press Ctrl+K (Command+K on Mac) outside a text
+field. Type part of a page or connected app name. Use the arrow keys and
+Enter to open a result, or Escape to return. The list comes from the current
+header and any marked navigation sections. Filtering stays in the browser.
+Apps with a search page also offer to search for the typed words as a final
+result. Only selecting that result submits the query.
+
+For a signed-in header, include a hidden button alongside the Account menu.
+
+```html
+<button type="button" hidden data-comfy-jump="/search" data-jump-search="Search posts" data-jump-limit="120">Jump to</button>
+```
+
+The search path must be local and accept a GET parameter named `q`. Existing
+parameters are preserved. For navigation only, leave `data-comfy-jump` empty
+and omit the search label and limit. Add `data-comfy-destinations="Library"`
+to a navigation element to include its local links. Duplicate destinations
+are listed once. Keep the ordinary links available without JavaScript.
+
+## Serving embedded assets
+
+Mount the public files under a GET route with the prefix stripped.
+
+```go
+mux.Handle("GET /static/comfyware/", http.StripPrefix("/static/comfyware/", ui.Static(ui.Assets())))
+```
+
+Use a separate `ui.Static` handler for the app's embedded static directory.
+The handler keeps requested files in memory, compresses eligible text files
+once, and sends a distinct ETag for each representation. Browsers revalidate
+before reuse, so filenames can stay stable across upgrades. Only pass a
+finite, immutable public filesystem. Keep uploads and private content on
+their existing handlers.
+
 ## Discussion returns
 
 Create one `suite.DiscussionStore` per process. `Prepare` adds a return address

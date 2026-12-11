@@ -36,6 +36,23 @@ export async function checkSuiteControls(page, { javascript = true, density = fa
     expect(await menu.locator('a[href="https://suite.example.org"]').isVisible(), 'Configured Apps destination is available');
     await menu.locator(':scope > summary').click();
   }
+  const jump = page.locator('header [data-comfy-jump]');
+  if (await jump.count()) {
+    expect(await jump.isVisible() === javascript, 'Jump to needs scripting');
+    if (javascript) {
+      await jump.click();
+      const dialog = page.getByRole('dialog', { name: 'Jump to' });
+      const input = dialog.getByRole('combobox');
+      await input.fill('your');
+      expect(/your/i.test(await dialog.getByRole('option').first().innerText()), 'Jump to finds account links');
+      await input.fill('test & tea?');
+      const search = new URL(await dialog.getByRole('option').last().getAttribute('href'));
+      expect(search.origin === new URL(page.url()).origin && search.searchParams.get('q') === 'test & tea?', 'Search stays in the current app');
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached' });
+      expect(await jump.evaluate(node => document.activeElement === node), 'Jump to restores focus');
+    }
+  }
   if (density) {
     const controls = page.locator('[data-density-controls]');
     expect(await controls.isVisible() === javascript, 'Density progressively enhances the default view');

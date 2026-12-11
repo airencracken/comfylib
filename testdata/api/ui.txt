@@ -10,6 +10,8 @@ func PaletteAttrs(siteDefault Palette) template.HTMLAttr
 
 func Size(bytes int64) string
 
+func Static(files fs.FS) http.Handler
+
 func ThemePicker(withPalettes bool) template.HTML
 
 type Collage struct {

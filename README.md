@@ -61,7 +61,8 @@ Build with Go 1.26.12 or later on 1.26, or Go 1.27.5 or later on 1.27.
 
 ## Shared UI
 
-Serve `ui.Assets()` at `/static/comfyware/`. Load `accounts.css`,
+Serve `ui.Static(ui.Assets())` at `/static/comfyware/` with the prefix stripped.
+See [Jump to and static files](docs/suite.md#jump-to). Load `accounts.css`,
 `components.css` and, for palettes, `palettes.css` after the app stylesheet.
 Load `theme.js` and `suite.js` in `<head>` without `defer`. Pages from the
 `passkey` package load `passkey.js` themselves. [Theming](docs/theming.md) lists

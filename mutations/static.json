@@ -1,0 +1,50 @@
+[
+  {
+    "name": "static revalidate public assets on every visit",
+    "file": "ui/static.go",
+    "before": "\"public, no-cache\"",
+    "after": "\"public, max-age=604800\"",
+    "package": "./ui",
+    "run": "^TestStaticRoutes$"
+  },
+  {
+    "name": "static separate gzip and identity cache entries",
+    "file": "ui/static.go",
+    "before": "h.Add(\"Vary\", \"Accept-Encoding\")",
+    "after": "h.Add(\"Vary\", \"User-Agent\")",
+    "package": "./ui",
+    "run": "^TestStaticRoutes$"
+  },
+  {
+    "name": "static different validators for different bytes",
+    "file": "ui/static.go",
+    "before": "sha256.Sum256(data)",
+    "after": "sha256.Sum256(nil)",
+    "package": "./ui",
+    "run": "^TestStaticChangesInvalidate$"
+  },
+  {
+    "name": "static zero weight forbids gzip",
+    "file": "ui/static.go",
+    "before": "!positiveQuality(strings.TrimSpace(quality))",
+    "after": "positiveQuality(strings.TrimSpace(quality))",
+    "package": "./ui",
+    "run": "^TestStaticCoding$"
+  },
+  {
+    "name": "static never grow tiny files",
+    "file": "ui/static.go",
+    "before": "buf.Len() < len(data)",
+    "after": "buf.Len() >= len(data)",
+    "package": "./ui",
+    "run": "^TestStaticChangesInvalidate$"
+  },
+  {
+    "name": "static share prepared file for all query strings",
+    "file": "ui/static.go",
+    "before": "cache.LoadOrStore(name,",
+    "after": "cache.LoadOrStore(r.URL.String(),",
+    "package": "./ui",
+    "run": "^TestStaticAtomicFirstUse$"
+  }
+]

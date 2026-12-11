@@ -75,7 +75,8 @@ var wide = sharelink.Limits{PerItem: 1000, PerMember: 1000}
 // CheckStore proves an app's Store keeps the promises sharelink relies on:
 // faithful round trips keyed by digest alone, limits enforced atomically
 // even under concurrent creates, expiry boundaries, revocation that a member
-// cannot use on another member's link, and revoking all of a member's links.
+// cannot use on another member's link, and revoking all of a member's links:
+// only working ones, counted exactly, even while new links are being made.
 func CheckStore(t *testing.T, setup StoreSetup) {
 	t.Helper()
 	items := setup.items()
@@ -90,6 +91,7 @@ func CheckStore(t *testing.T, setup StoreSetup) {
 	t.Run("list", func(t *testing.T) { checkList(t, setup.Open(t), items) })
 	t.Run("revocation scope", func(t *testing.T) { checkRevoke(t, setup.Open(t), items) })
 	t.Run("revoke a member's links", func(t *testing.T) { checkRevokeMember(t, setup.Open(t), items) })
+	t.Run("revoke a member's links is atomic", func(t *testing.T) { checkRevokeMemberAtomic(t, setup.Open(t), items) })
 }
 
 func checkRoundTrip(t *testing.T, s sharelink.Store, items [3]sharelink.Item, include []string) {
@@ -321,13 +323,19 @@ func checkRevokeMember(t *testing.T, s sharelink.Store, items [3]sharelink.Item)
 	for i := range 3 {
 		mustCreate(t, s, newLink(items[i], MemberA, Start, 7), wide)
 	}
-	mustCreate(t, s, newLink(items[0], MemberA, Start.AddDate(0, 0, -30), 1), wide)
+	expired := mustCreate(t, s, newLink(items[0], MemberA, Start.AddDate(0, 0, -30), 1), wide)
+	revoked := mustCreate(t, s, newLink(items[1], MemberA, Start, 7), wide)
+	earlier := Start.Add(time.Minute)
+	if ok, err := s.RevokeAny(ctx, revoked.ID, earlier); !ok || err != nil {
+		t.Fatalf("RevokeAny = %v, %v", ok, err)
+	}
 	b := mustCreate(t, s, newLink(items[0], MemberB, Start, 7), wide)
 	at := Start.Add(time.Hour)
 	n, err := s.RevokeMember(ctx, MemberA, at)
 	if err != nil || n != 3 {
-		t.Fatalf("RevokeMember must revoke the member's 3 working links, got %d, %v", n, err)
+		t.Fatalf("RevokeMember must revoke and count only the member's 3 working links, got %d, %v", n, err)
 	}
+	checkLeftAlone(t, s, revoked, earlier, expired)
 	if left, err := s.List(ctx, sharelink.Filter{Member: MemberA, WorkingAt: at}); err != nil || len(left) != 0 {
 		t.Fatalf("after RevokeMember the member still has %d working links, %v", len(left), err)
 	}
@@ -336,5 +344,73 @@ func checkRevokeMember(t *testing.T, s sharelink.Store, items [3]sharelink.Item)
 	}
 	if n, err := s.RevokeMember(ctx, MemberA, at.Add(time.Hour)); err != nil || n != 0 {
 		t.Fatalf("a second RevokeMember = %d, %v", n, err)
+	}
+}
+
+// checkLeftAlone checks that RevokeMember kept revoked's earlier time and
+// left expired unrevoked.
+func checkLeftAlone(t *testing.T, s sharelink.Store, revoked sharelink.Link, earlier time.Time, expired sharelink.Link) {
+	t.Helper()
+	ctx := context.Background()
+	if got, err := s.Lookup(ctx, revoked.Key); err != nil || !got.Revoked.Equal(earlier) {
+		t.Fatalf("RevokeMember must keep an earlier revocation at %v, got %+v, %v", earlier, got.Revoked, err)
+	}
+	if got, err := s.Lookup(ctx, expired.Key); err != nil || !got.Revoked.IsZero() {
+		t.Fatalf("RevokeMember must leave an expired link alone, got %+v, %v", got.Revoked, err)
+	}
+}
+
+// checkRevokeMemberAtomic races RevokeMember against creates by the same
+// member. Each link made before the revoke must be revoked and counted, each
+// made after it must stay working, so the count always equals the links
+// revoked at that instant: none is counted yet left working.
+func checkRevokeMemberAtomic(t *testing.T, s sharelink.Store, items [3]sharelink.Item) {
+	ctx := context.Background()
+	for round := range 20 {
+		at := Start.Add(time.Duration(round+1) * time.Minute)
+		for i := range 3 {
+			mustCreate(t, s, newLink(items[i], MemberA, at.Add(-time.Second), 7), wide)
+		}
+		start := make(chan struct{})
+		errs := make(chan error, 21)
+		var n int
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			<-start
+			var err error
+			if n, err = s.RevokeMember(ctx, MemberA, at); err != nil {
+				errs <- err
+			}
+		})
+		for i := range 20 {
+			wg.Go(func() {
+				<-start
+				if _, err := s.Create(ctx, newLink(items[i%3], MemberA, at, 7), wide); err != nil {
+					errs <- err
+				}
+			})
+		}
+		close(start)
+		wg.Wait()
+		close(errs)
+		for err := range errs {
+			t.Fatalf("round %d: %v", round, err)
+		}
+		all, err := s.List(ctx, sharelink.Filter{Member: MemberA})
+		if err != nil {
+			t.Fatal(err)
+		}
+		revokedNow := 0
+		for _, l := range all {
+			if l.Revoked.Equal(at) {
+				revokedNow++
+			}
+		}
+		if revokedNow != n {
+			t.Fatalf("round %d: RevokeMember reported %d but revoked %d links at %v", round, n, revokedNow, at)
+		}
+		if n < 3 {
+			t.Fatalf("round %d: RevokeMember revoked %d links, fewer than the 3 made before it began", round, n)
+		}
 	}
 }

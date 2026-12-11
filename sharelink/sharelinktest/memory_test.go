@@ -29,6 +29,12 @@ func TestCustomItems(t *testing.T) {
 type broken struct {
 	*sharelinktest.Memory
 	racyLimits, anyRevoke, hiddenRevoke, lateRevoke, sloppyRevokeMember bool
+	// staleRevokeMember counts working links, then revokes in a second step,
+	// so a link made in between is revoked but not counted.
+	staleRevokeMember bool
+	// greedyRevokeMember counts links already revoked as well as working
+	// ones.
+	greedyRevokeMember bool
 }
 
 func (b *broken) Create(ctx context.Context, l sharelink.Link, limits sharelink.Limits) (sharelink.Link, error) {
@@ -88,8 +94,34 @@ func (b *broken) Revoke(ctx context.Context, id, member int64, at time.Time) (bo
 }
 
 func (b *broken) RevokeMember(ctx context.Context, member int64, at time.Time) (int, error) {
-	if b.sloppyRevokeMember {
+	switch {
+	case b.sloppyRevokeMember:
 		return b.Memory.RevokeMember(ctx, member+1, at)
+	case b.staleRevokeMember:
+		counted, err := b.List(ctx, sharelink.Filter{Member: member, WorkingAt: at})
+		if err != nil {
+			return 0, err
+		}
+		time.Sleep(time.Millisecond)
+		if _, err := b.Memory.RevokeMember(ctx, member, at); err != nil {
+			return 0, err
+		}
+		return len(counted), nil
+	case b.greedyRevokeMember:
+		links, err := b.List(ctx, sharelink.Filter{Member: member})
+		if err != nil {
+			return 0, err
+		}
+		n := 0
+		for _, l := range links {
+			if l.Expires.After(at) {
+				n++
+			}
+		}
+		if _, err := b.Memory.RevokeMember(ctx, member, at); err != nil {
+			return 0, err
+		}
+		return n, nil
 	}
 	return b.Memory.RevokeMember(ctx, member, at)
 }
@@ -103,6 +135,8 @@ func TestCheckStoreCatchesBrokenStores(t *testing.T) {
 		"member silently revokes":              func(b *broken) { b.hiddenRevoke = true },
 		"revoke does nothing":                  func(b *broken) { b.lateRevoke = true },
 		"revoke-all hits wrong user":           func(b *broken) { b.sloppyRevokeMember = true },
+		"revoke-all counts in a second step":   func(b *broken) { b.staleRevokeMember = true },
+		"revoke-all counts revoked links":      func(b *broken) { b.greedyRevokeMember = true },
 	} {
 		t.Run(name, func(t *testing.T) {
 			if !fails(func(inner *testing.T) {

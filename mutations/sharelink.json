@@ -278,5 +278,21 @@
     "after": "\t\tl.Revoked = at.UTC()\n\t\treturn true",
     "package": "./sharelink/sharelinktest",
     "run": "^TestMemoryKeepsTheContract$"
+  },
+  {
+    "name": "sharelinktest memory revokes only working links of a member",
+    "file": "sharelink/sharelinktest/memory.go",
+    "before": "if l.Member == member && working(*l, at) {",
+    "after": "if l.Member == member && l.Expires.After(at) {",
+    "package": "./sharelink/sharelinktest",
+    "run": "^TestMemoryKeepsTheContract$"
+  },
+  {
+    "name": "sharelinktest store check counts revoke-all exactly under concurrent creates",
+    "file": "sharelink/sharelinktest/contract.go",
+    "before": "if revokedNow != n {",
+    "after": "if revokedNow < 0 {",
+    "package": "./sharelink/sharelinktest",
+    "run": "^TestCheckStoreCatchesBrokenStores$"
   }
 ]

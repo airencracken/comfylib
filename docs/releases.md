@@ -1,8 +1,12 @@
 # Release notes
 
-## Unreleased
+## 0.16.0
 
 - `sharelink` gives every app the same expiring share links: a member shares one item with somebody who has no account. Lifetimes are Imvault's (1 day, 1 week by default, 1 month, 3 months or 1 year; never "never"). Tokens carry the app's own prefix and only their digest is stored; the format is Imvault's, so Imvault's existing album links parse unchanged. `Links.Resolve` answers every failure (malformed, unknown, expired, revoked, sharing turned off, item gone, sharer suspended) with one error, and `Public` serves the route with no-store, no-referrer, noindex, nosniff and a script-free Content-Security-Policy, and one neutral 404 page for every failure. The visitor's card shows a title, source, date, plain-text summary, chosen highlights, the sharer's note and name, the expiry and one action; outbound links must be public web addresses. An app may add full content it has already sanitized, and widen `img-src` and similar for that response only. The create form, one-time copy panel, link list and the owner's on and off switch work without JavaScript, and their styles are in `components.css`. Apps keep links in their own database through a six-method `Store`; `sharelinktest` checks that store, including limits under concurrent creates, and the app's public route. No app uses it yet. See [share links](share-links.md).
+
+## OIDC module 0.1.1
+
+`github.com/airencracken/comfylib/oidc` requires go-jose 4.1.6, which fixes GO-2026-6810, 6812 and 6813 in the JSON Web Signature and Encryption parsing the module uses. The apps already required 4.1.6 themselves, so no shipped binary carried the older version. Tagged `oidc/v0.1.1`.
 
 ## 0.15.1
 

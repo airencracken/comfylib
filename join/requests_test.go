@@ -26,12 +26,11 @@ func TestNewChecksConfig(t *testing.T) {
 		t.Fatalf("a complete config: %v", err)
 	}
 	for name, edit := range map[string]func(*join.Config){
-		"no store":       func(c *join.Config) { c.Store = nil },
-		"no mode":        func(c *join.Config) { c.Mode = nil },
-		"no hash":        func(c *join.Config) { c.Hash = nil },
-		"no username":    func(c *join.Config) { c.Username = nil },
-		"short secret":   func(c *join.Config) { c.Secret = secret[:31] },
-		"negative limit": func(c *join.Config) { c.Limit = -1 },
+		"no store":     func(c *join.Config) { c.Store = nil },
+		"no mode":      func(c *join.Config) { c.Mode = nil },
+		"no hash":      func(c *join.Config) { c.Hash = nil },
+		"no username":  func(c *join.Config) { c.Username = nil },
+		"short secret": func(c *join.Config) { c.Secret = secret[:31] },
 	} {
 		c := good()
 		edit(&c)
@@ -110,7 +109,8 @@ func TestSubmitRefusesInOrder(t *testing.T) {
 // cannot be used to probe which usernames exist.
 func TestPausedRevealsNoUsernames(t *testing.T) {
 	ctx := context.Background()
-	f := newFixture(t, func(c *join.Config) { c.Limit = 2 })
+	f := newFixture(t)
+	f.setLimits(join.Limits{Waiting: 2, PerHour: 5})
 	f.submit(t, "one")
 	f.submit(t, "two")
 	if paused, err := f.requests.Paused(ctx); err != nil || !paused {
@@ -147,7 +147,8 @@ func (capAtCreate) Create(context.Context, join.NewAccount, int) (join.Request, 
 }
 
 func TestConcurrentSubmitsRespectTheCap(t *testing.T) {
-	f := newFixture(t, func(c *join.Config) { c.Limit = 7 })
+	f := newFixture(t)
+	f.setLimits(join.Limits{Waiting: 7, PerHour: 5})
 	var made, paused atomic.Int32
 	var wg sync.WaitGroup
 	for i := range 30 {
@@ -235,21 +236,21 @@ func TestDecisionsActOnlyOnTheRequestTheyName(t *testing.T) {
 		"an id that does not exist": {ID: r.ID + 99, Nonce: r.Nonce},
 	} {
 		for _, action := range []join.Action{join.Approve, join.Decline} {
-			if err := f.requests.Decide(ctx, join.Decision{Key: key, Action: action}); !errors.Is(err, join.ErrNotFound) {
+			if err := f.requests.Decide(ctx, join.Decision{Key: key, Action: action}, f.owner); !errors.Is(err, join.ErrNotFound) {
 				t.Errorf("%s %s = %v, want ErrNotFound", action, name, err)
 			}
 		}
 	}
-	if err := f.requests.Decide(ctx, join.Decision{Key: r.Key(), Action: "promote"}); !errors.Is(err, join.ErrDecision) {
+	if err := f.requests.Decide(ctx, join.Decision{Key: r.Key(), Action: "promote"}, f.owner); !errors.Is(err, join.ErrDecision) {
 		t.Errorf("an unknown action = %v", err)
 	}
 	if got, err := f.requests.Lookup(ctx, f.member); err != nil || got.State != join.Member {
 		t.Fatalf("decisions on the member's id changed it: %+v, %v", got, err)
 	}
-	if err := f.requests.Approve(ctx, r.Key()); err != nil {
+	if err := f.requests.Approve(ctx, r.Key(), f.owner); err != nil {
 		t.Fatalf("Approve: %v", err)
 	}
-	if err := f.requests.Approve(ctx, r.Key()); !errors.Is(err, join.ErrNotFound) {
+	if err := f.requests.Approve(ctx, r.Key(), f.owner); !errors.Is(err, join.ErrNotFound) {
 		t.Fatalf("a replayed approval = %v", err)
 	}
 	if err := f.requests.Decline(ctx, r.Key()); !errors.Is(err, join.ErrNotFound) {
@@ -271,7 +272,7 @@ func TestDeclineFreesTheUsernameAndReplaysFail(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, action := range []join.Action{join.Approve, join.Decline} {
-		if err := f.requests.Decide(ctx, join.Decision{Key: r.Key(), Action: action}); !errors.Is(err, join.ErrNotFound) {
+		if err := f.requests.Decide(ctx, join.Decision{Key: r.Key(), Action: action}, f.owner); !errors.Is(err, join.ErrNotFound) {
 			t.Fatalf("a replayed %s = %v", action, err)
 		}
 	}
@@ -292,7 +293,7 @@ func TestExpiry(t *testing.T) {
 	f.advance(time.Hour)
 	young := f.submit(t, "young")
 	f.advance(join.Lifetime - time.Hour)
-	if err := f.requests.Approve(ctx, old.Key()); !errors.Is(err, join.ErrNotFound) {
+	if err := f.requests.Approve(ctx, old.Key(), f.owner); !errors.Is(err, join.ErrNotFound) {
 		t.Fatalf("approving at the instant of expiry = %v", err)
 	}
 	if list, _ := f.requests.List(ctx); len(list) != 1 || list[0].ID != young.ID {
@@ -304,7 +305,7 @@ func TestExpiry(t *testing.T) {
 	if _, err := f.requests.Lookup(ctx, old.ID); !errors.Is(err, join.ErrNotFound) {
 		t.Fatal("the expired account is still there")
 	}
-	if err := f.requests.Approve(ctx, young.Key()); err != nil {
+	if err := f.requests.Approve(ctx, young.Key(), f.owner); err != nil {
 		t.Fatalf("the young request must still be approvable: %v", err)
 	}
 }
@@ -325,13 +326,13 @@ func TestDecideDispatches(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
 	declined, approved := f.submit(t, "declined"), f.submit(t, "approved")
-	if err := f.requests.Decide(ctx, join.Decision{Key: declined.Key(), Action: join.Decline}); err != nil {
+	if err := f.requests.Decide(ctx, join.Decision{Key: declined.Key(), Action: join.Decline}, f.owner); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.requests.Lookup(ctx, declined.ID); !errors.Is(err, join.ErrNotFound) {
 		t.Fatalf("Decide(decline) must delete the account, got %v", err)
 	}
-	if err := f.requests.Decide(ctx, join.Decision{Key: approved.Key(), Action: join.Approve}); err != nil {
+	if err := f.requests.Decide(ctx, join.Decision{Key: approved.Key(), Action: join.Approve}, f.owner); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := f.requests.Lookup(ctx, approved.ID); err != nil || got.State != join.Member {
@@ -354,7 +355,7 @@ func TestStaleKeysNeverActOnAReusedID(t *testing.T) {
 		t.Fatalf("the reference store should reuse the id in the same second: %+v then %+v", first, second)
 	}
 	for _, action := range []join.Action{join.Approve, join.Decline} {
-		if err := f.requests.Decide(ctx, join.Decision{Key: first.Key(), Action: action}); !errors.Is(err, join.ErrNotFound) {
+		if err := f.requests.Decide(ctx, join.Decision{Key: first.Key(), Action: action}, f.owner); !errors.Is(err, join.ErrNotFound) {
 			t.Fatalf("a stale %s = %v, want ErrNotFound", action, err)
 		}
 	}
@@ -372,9 +373,9 @@ type counting struct {
 	calls atomic.Int32
 }
 
-func (c *counting) Approve(ctx context.Context, key join.Key, since time.Time) (bool, error) {
+func (c *counting) Approve(ctx context.Context, key join.Key, approver int64, at, since time.Time) (bool, error) {
 	c.calls.Add(1)
-	return c.Memory.Approve(ctx, key, since)
+	return c.Memory.Approve(ctx, key, approver, at, since)
 }
 
 func (c *counting) Remove(ctx context.Context, key join.Key) (bool, error) {
@@ -388,7 +389,7 @@ func TestMalformedKeysNeverReachTheStore(t *testing.T) {
 	r := f.submit(t, "joiner")
 	for _, key := range []join.Key{{}, {ID: r.ID}, {ID: r.ID, Nonce: "short"}, {ID: r.ID, Nonce: strings.ToUpper(r.Nonce)}, {ID: 0, Nonce: r.Nonce}} {
 		for _, action := range []join.Action{join.Approve, join.Decline} {
-			if err := f.requests.Decide(context.Background(), join.Decision{Key: key, Action: action}); !errors.Is(err, join.ErrNotFound) {
+			if err := f.requests.Decide(context.Background(), join.Decision{Key: key, Action: action}, f.owner); !errors.Is(err, join.ErrNotFound) {
 				t.Fatalf("%s %+v = %v", action, key, err)
 			}
 		}

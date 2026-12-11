@@ -47,6 +47,8 @@ type RoutesSetup struct {
 	// inserting an API key row), and returns what adds it to a request.
 	// Required when APIRoutes is not empty.
 	APICredential func(t *testing.T, id int64) func(*http.Request)
+	// Owner is an owner's account id, used to approve requests. Required.
+	Owner int64
 	// Privileged reports whether an account is an owner or administrator.
 	// Required.
 	Privileged func(t *testing.T, id int64) bool
@@ -215,7 +217,7 @@ func (s RoutesSetup) signIn(t *testing.T, username string) *browser {
 func CheckRoutes(t *testing.T, s RoutesSetup) {
 	t.Helper()
 	if s.Handler == nil || s.Requests == nil || s.Pages == nil || s.Open == nil || s.SignIn == nil || len(s.MemberRoutes) == 0 ||
-		s.Privileged == nil || s.Advance == nil || (len(s.APIRoutes) > 0 && s.APICredential == nil) {
+		s.Privileged == nil || s.Advance == nil || s.Owner <= 0 || (len(s.APIRoutes) > 0 && s.APICredential == nil) {
 		t.Fatal("jointest: RoutesSetup is missing a required field")
 	}
 	s.Open(t)
@@ -286,11 +288,14 @@ func (s RoutesSetup) checkWithdraw(t *testing.T) {
 
 func (s RoutesSetup) checkApprove(t *testing.T) {
 	b, r := s.request(t, "joiner3")
-	if err := s.Requests.Approve(context.Background(), r.Key()); err != nil {
+	if err := s.Requests.Approve(context.Background(), r.Key(), s.Owner); err != nil {
 		t.Fatalf("Approve: %v", err)
 	}
 	if s.Privileged(t, r.ID) {
 		t.Fatal("an approved account must never be an owner or administrator")
+	}
+	if got, err := s.Requests.Lookup(context.Background(), r.ID); err != nil || !got.JoinedByRequest() || got.Approver != s.Owner || got.Message != r.Message {
+		t.Fatalf("the approved account must keep its record: %+v, %v", got, err)
 	}
 	if page := b.do(http.MethodGet, s.Pages.WaitingPath(), nil, nil); !strings.Contains(page.body, "approved") {
 		t.Errorf("the waiting page after approval does not say so:\n%s", page.body)
@@ -299,7 +304,7 @@ func (s RoutesSetup) checkApprove(t *testing.T) {
 	if res := member.do(http.MethodGet, s.MemberRoutes[0], nil, nil); res.status != http.StatusOK {
 		t.Fatalf("an approved member: GET %s = %d to %q, want 200", s.MemberRoutes[0], res.status, res.location)
 	}
-	if err := s.Requests.Decide(context.Background(), join.Decision{Key: r.Key(), Action: join.Decline}); !errors.Is(err, join.ErrNotFound) {
+	if err := s.Requests.Decide(context.Background(), join.Decision{Key: r.Key(), Action: join.Decline}, s.Owner); !errors.Is(err, join.ErrNotFound) {
 		t.Fatalf("declining an approved member = %v, want ErrNotFound", err)
 	}
 	if res := s.signIn(t, "joiner3").do(http.MethodGet, s.MemberRoutes[0], nil, nil); res.status != http.StatusOK {
@@ -317,7 +322,7 @@ func (s RoutesSetup) checkDecline(t *testing.T) {
 	}
 	s.noMemberAccess(t, "declined", s.signIn(t, "joiner4"))
 	for _, action := range []join.Action{join.Approve, join.Decline} {
-		if err := s.Requests.Decide(context.Background(), join.Decision{Key: r.Key(), Action: action}); !errors.Is(err, join.ErrNotFound) {
+		if err := s.Requests.Decide(context.Background(), join.Decision{Key: r.Key(), Action: action}, s.Owner); !errors.Is(err, join.ErrNotFound) {
 			t.Fatalf("a replayed %s on a declined request = %v, want ErrNotFound", action, err)
 		}
 	}
@@ -333,7 +338,7 @@ func (s RoutesSetup) checkDecline(t *testing.T) {
 	}
 	s.noMemberAccess(t, "declined request's ticket", stale)
 	for _, action := range []join.Action{join.Approve, join.Decline} {
-		if err := s.Requests.Decide(context.Background(), join.Decision{Key: join.Key{ID: again.ID, Nonce: r.Nonce}, Action: action}); !errors.Is(err, join.ErrNotFound) {
+		if err := s.Requests.Decide(context.Background(), join.Decision{Key: join.Key{ID: again.ID, Nonce: r.Nonce}, Action: action}, s.Owner); !errors.Is(err, join.ErrNotFound) {
 			t.Fatalf("a %s with the declined request's nonce = %v, want ErrNotFound", action, err)
 		}
 	}
@@ -348,7 +353,7 @@ func (s RoutesSetup) checkDecline(t *testing.T) {
 func (s RoutesSetup) checkExpiry(t *testing.T) {
 	b, r := s.request(t, "joiner5")
 	s.Advance(t, join.Lifetime)
-	if err := s.Requests.Approve(context.Background(), r.Key()); !errors.Is(err, join.ErrNotFound) {
+	if err := s.Requests.Approve(context.Background(), r.Key(), s.Owner); !errors.Is(err, join.ErrNotFound) {
 		t.Fatalf("approving an expired request = %v, want ErrNotFound", err)
 	}
 	s.noMemberAccess(t, "expired before the sweep", b)

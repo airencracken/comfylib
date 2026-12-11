@@ -55,15 +55,19 @@ func (s StoreSetup) rounds() int {
 }
 
 type checker struct {
-	setup StoreSetup
-	store join.Store
-	t     *testing.T
+	setup    StoreSetup
+	store    join.Store
+	t        *testing.T
+	approver int64
 }
+
+// approvedAt is when the checks approve requests.
+var approvedAt = Start.Add(time.Hour)
 
 func (s StoreSetup) open(t *testing.T) (checker, int64) {
 	t.Helper()
 	store, existing := s.Open(t)
-	return checker{setup: s, store: store, t: t}, existing
+	return checker{setup: s, store: store, t: t, approver: existing}, existing
 }
 
 func (c checker) account(name string, at time.Time) join.NewAccount {
@@ -143,7 +147,7 @@ func checkRoundTrip(c checker, existing int64) {
 		t.Fatalf("Lookup = %+v, want %+v", found, want)
 	}
 	member, ok := c.state(existing)
-	if !ok || member.State != join.Member || member.Username != Existing || member.Message != "" || member.Nonce != "" {
+	if !ok || member.State != join.Member || member.Username != Existing || member.Message != "" || member.Nonce != "" || member.JoinedByRequest() || member.Approver != 0 {
 		t.Fatalf("Lookup of the ordinary member = %+v, want State member and its username", member)
 	}
 	if _, ok := c.state(got.ID + 1000); ok {
@@ -265,7 +269,7 @@ func checkList(c checker, _ int64) {
 	if n, err := c.store.Count(ctx, Start); err != nil || n != 1 {
 		t.Fatalf("Count(since = Start) = %d, %v; want 1", n, err)
 	}
-	if ok, err := c.store.Approve(ctx, early.Key(), since); err != nil || !ok {
+	if ok, err := c.store.Approve(ctx, early.Key(), c.approver, approvedAt, since); err != nil || !ok {
 		t.Fatalf("Approve = %v, %v", ok, err)
 	}
 	if n, err := c.store.Count(ctx, since); err != nil || n != 2 {
@@ -279,7 +283,7 @@ func checkApprove(c checker, existing int64) {
 	r := c.create("joiner1", Start)
 	refuse := func(name string, key join.Key, since time.Time) {
 		t.Helper()
-		if ok, err := c.store.Approve(ctx, key, since); err != nil || ok {
+		if ok, err := c.store.Approve(ctx, key, c.approver, approvedAt, since); err != nil || ok {
 			t.Fatalf("Approve %s = %v, %v; want false", name, ok, err)
 		}
 	}
@@ -292,7 +296,7 @@ func checkApprove(c checker, existing int64) {
 	if got, _ := c.state(r.ID); got.State != join.Pending {
 		t.Fatalf("a refused approval changed the request: %+v", got)
 	}
-	if ok, err := c.store.Approve(ctx, r.Key(), since); err != nil || !ok {
+	if ok, err := c.store.Approve(ctx, r.Key(), c.approver, approvedAt, since); err != nil || !ok {
 		t.Fatalf("Approve = %v, %v; want true", ok, err)
 	}
 	c.checkApproved(r, refuse)
@@ -304,8 +308,10 @@ func (c checker) checkApproved(r join.Request, refuse func(string, join.Key, tim
 	t := c.t
 	ctx := context.Background()
 	got, ok := c.state(r.ID)
-	if !ok || got.State != join.Member || got.Username != "joiner1" || got.Message != "" || got.Nonce != "" {
-		t.Fatalf("after Approve, Lookup = %+v; want an ordinary member with the message and nonce cleared", got)
+	want := join.Request{ID: r.ID, Username: r.Username, Message: r.Message, Via: r.Via, Requested: r.Requested,
+		State: join.Member, Approved: approvedAt, Approver: c.approver}
+	if !ok || got != want || !got.JoinedByRequest() {
+		t.Fatalf("after Approve, Lookup = %+v; want %+v: an ordinary member that keeps its message, request time and via, records who approved it and when, and has no nonce", got, want)
 	}
 	if c.setup.Privileged(t, c.store, r.ID) {
 		t.Fatal("an approved account must never be an owner or administrator")
@@ -349,7 +355,7 @@ func checkRemove(c checker, existing int64) {
 	if ok, err := c.store.Remove(ctx, r.Key()); err != nil || ok {
 		t.Fatalf("a replayed Remove = %v, %v; want false", ok, err)
 	}
-	if ok, err := c.store.Approve(ctx, r.Key(), since); err != nil || ok {
+	if ok, err := c.store.Approve(ctx, r.Key(), c.approver, approvedAt, since); err != nil || ok {
 		t.Fatalf("Approve after Remove = %v, %v; want false", ok, err)
 	}
 }
@@ -386,7 +392,7 @@ func checkApproveRemoveRace(c checker, _ int64) {
 		var wg sync.WaitGroup
 		wg.Go(func() {
 			var err error
-			if approved, err = c.store.Approve(ctx, r.Key(), since); err != nil {
+			if approved, err = c.store.Approve(ctx, r.Key(), c.approver, approvedAt, since); err != nil {
 				t.Errorf("Approve: %v", err)
 			}
 		})
@@ -419,7 +425,7 @@ func checkApproveExpireRace(c checker, _ int64) {
 		var wg sync.WaitGroup
 		wg.Go(func() {
 			var err error
-			if approved, err = c.store.Approve(ctx, r.Key(), since); err != nil {
+			if approved, err = c.store.Approve(ctx, r.Key(), c.approver, approvedAt, since); err != nil {
 				t.Errorf("Approve: %v", err)
 			}
 		})
@@ -496,7 +502,7 @@ func checkReusedID(c checker, _ int64) {
 		t.Fatal("two requests share a nonce")
 	}
 	stale := join.Key{ID: second.ID, Nonce: first.Nonce}
-	if ok, err := c.store.Approve(ctx, stale, since); err != nil || ok {
+	if ok, err := c.store.Approve(ctx, stale, c.approver, approvedAt, since); err != nil || ok {
 		t.Fatalf("Approve with the declined request's nonce = %v, %v; want false", ok, err)
 	}
 	if ok, err := c.store.Remove(ctx, stale); err != nil || ok {

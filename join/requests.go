@@ -12,12 +12,6 @@ import (
 	"github.com/airencracken/comfylib/password"
 )
 
-// Limiter refuses a client that asks too often. *ratelimit.Window and
-// *ratelimit.Limiter both fit.
-type Limiter interface {
-	Allow(key string) (ok bool, retryAfter time.Duration)
-}
-
 // Config connects the package to an app.
 type Config struct {
 	// Store keeps pending accounts. Required.
@@ -35,8 +29,15 @@ type Config struct {
 	// Secret signs waiting tickets. At least 32 bytes, from the app's key
 	// file; keep it stable across restarts. Required.
 	Secret []byte
-	// Limit caps live requests; zero means DefaultLimit.
-	Limit int
+	// Limits reports the owner's current limits, read on every request so
+	// a change takes effect at once. Nil means DefaultLimits. An error is a
+	// server error; limits outside their bounds are logged and the defaults
+	// apply.
+	Limits func(ctx context.Context) (Limits, error)
+	// Taken is the text the form shows for a username that is taken. Use
+	// the app's registration wording, so the form reveals nothing
+	// registration does not; blank means ErrTaken's text.
+	Taken string
 	// Notify, when set, is called after each new request, for example to
 	// email the owners with OwnerMail. Its error is logged, never shown to
 	// the requester, and the request stands.
@@ -55,11 +56,14 @@ type Requests struct {
 
 // New checks cfg and returns Requests for it.
 func New(cfg Config) (*Requests, error) {
-	if cfg.Store == nil || cfg.Mode == nil || cfg.Hash == nil || cfg.Username == nil || len(cfg.Secret) < 32 || cfg.Limit < 0 {
+	if cfg.Store == nil || cfg.Mode == nil || cfg.Hash == nil || cfg.Username == nil || len(cfg.Secret) < 32 {
 		return nil, ErrConfig
 	}
-	if cfg.Limit == 0 {
-		cfg.Limit = DefaultLimit
+	if cfg.Limits == nil {
+		cfg.Limits = func(context.Context) (Limits, error) { return DefaultLimits(), nil }
+	}
+	if cfg.Taken == "" {
+		cfg.Taken = string(ErrTaken)
 	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now
@@ -83,10 +87,57 @@ func (q *Requests) Open(ctx context.Context) (bool, error) {
 	return mode == ModeRequests, nil
 }
 
-// Paused reports whether Limit live requests already wait.
+// Limits returns the owner's current limits, or the defaults when the app
+// reports limits outside their bounds.
+func (q *Requests) Limits(ctx context.Context) (Limits, error) {
+	l, err := q.cfg.Limits(ctx)
+	if err != nil {
+		return Limits{}, fmt.Errorf("join: read the limits: %w", err)
+	}
+	if !l.Valid() {
+		q.cfg.Log.Error("join: limits outside their bounds; using the defaults", "waiting", l.Waiting, "per_hour", l.PerHour)
+		return DefaultLimits(), nil
+	}
+	return l, nil
+}
+
+// Paused reports whether the owner's limit of live requests already wait.
 func (q *Requests) Paused(ctx context.Context) (bool, error) {
+	l, err := q.Limits(ctx)
+	if err != nil {
+		return false, err
+	}
+	return q.paused(ctx, l)
+}
+
+func (q *Requests) paused(ctx context.Context, l Limits) (bool, error) {
 	n, err := q.cfg.Store.Count(ctx, q.since())
-	return n >= q.cfg.Limit, err
+	return n >= l.Waiting, err
+}
+
+// room returns the limits, or ErrPaused when the queue is full.
+func (q *Requests) room(ctx context.Context) (Limits, error) {
+	limits, err := q.Limits(ctx)
+	if err != nil {
+		return Limits{}, err
+	}
+	paused, err := q.paused(ctx, limits)
+	if err != nil {
+		return Limits{}, err
+	}
+	if paused {
+		return Limits{}, ErrPaused
+	}
+	return limits, nil
+}
+
+// Text returns what a form shows for a Problem: its own text, or the app's
+// wording for a taken username.
+func (q *Requests) Text(err error) string {
+	if errors.Is(err, ErrTaken) {
+		return q.cfg.Taken
+	}
+	return err.Error()
 }
 
 // Submission is what somebody asking to join sends.
@@ -110,11 +161,11 @@ type Submission struct {
 // ErrTaken when the username is held. The checks run in that order, so a
 // closed or paused form reveals nothing about which usernames exist.
 func (q *Requests) Submit(ctx context.Context, s Submission) (Request, error) {
-	account, err := q.prepare(ctx, s)
+	account, limits, err := q.prepare(ctx, s)
 	if err != nil {
 		return Request{}, err
 	}
-	request, err := q.cfg.Store.Create(ctx, account, q.cfg.Limit)
+	request, err := q.cfg.Store.Create(ctx, account, limits.Waiting)
 	if err != nil {
 		return Request{}, err
 	}
@@ -126,48 +177,45 @@ func (q *Requests) Submit(ctx context.Context, s Submission) (Request, error) {
 	return request, nil
 }
 
-func (q *Requests) prepare(ctx context.Context, s Submission) (NewAccount, error) {
+func (q *Requests) prepare(ctx context.Context, s Submission) (NewAccount, Limits, error) {
 	open, err := q.Open(ctx)
 	if err != nil {
-		return NewAccount{}, err
+		return NewAccount{}, Limits{}, err
 	}
 	if !open {
-		return NewAccount{}, ErrClosed
+		return NewAccount{}, Limits{}, ErrClosed
 	}
 	message, err := Clean(s.Message)
 	if err != nil {
-		return NewAccount{}, err
+		return NewAccount{}, Limits{}, err
 	}
 	via, err := viaOf(s)
 	if err != nil {
-		return NewAccount{}, err
+		return NewAccount{}, Limits{}, err
 	}
 	if err := q.credentials(s); err != nil {
-		return NewAccount{}, err
+		return NewAccount{}, Limits{}, err
 	}
 	if err := baseUsername(s.Username); err != nil {
-		return NewAccount{}, err
+		return NewAccount{}, Limits{}, err
 	}
 	if err := q.cfg.Username(s.Username); err != nil {
-		return NewAccount{}, &UsernameError{Err: err}
+		return NewAccount{}, Limits{}, &UsernameError{Err: err}
 	}
-	paused, err := q.Paused(ctx)
+	limits, err := q.room(ctx)
 	if err != nil {
-		return NewAccount{}, err
-	}
-	if paused {
-		return NewAccount{}, ErrPaused
+		return NewAccount{}, Limits{}, err
 	}
 	account := NewAccount{Username: s.Username, Message: message, Via: via, Requested: q.now(), Nonce: NewNonce(), Identity: s.Identity}
 	if s.Identity.IsZero() {
 		if account.PasswordHash, err = q.cfg.Hash(s.Password); err != nil {
-			return NewAccount{}, fmt.Errorf("join: hash the password: %w", err)
+			return NewAccount{}, Limits{}, fmt.Errorf("join: hash the password: %w", err)
 		}
 		if account.PasswordHash == "" {
-			return NewAccount{}, fmt.Errorf("join: the password hash is empty: %w", ErrConfig)
+			return NewAccount{}, Limits{}, fmt.Errorf("join: the password hash is empty: %w", ErrConfig)
 		}
 	}
-	return account, nil
+	return account, limits, nil
 }
 
 // viaOf returns the submission's Via, or its default.
@@ -210,14 +258,19 @@ func (q *Requests) Count(ctx context.Context) (int, error) {
 	return q.cfg.Store.Count(ctx, q.since())
 }
 
-// Approve makes a live request an ordinary member. A request that is gone,
+// Approve makes a live request an ordinary member, recording approver, the
+// owner's account id, and the time. The account keeps its message and
+// request time as a record of how it joined. A request that is gone,
 // expired, already answered, or a key that names an ordinary member returns
 // ErrNotFound and changes nothing.
-func (q *Requests) Approve(ctx context.Context, key Key) error {
-	if !validKey(key) {
+func (q *Requests) Approve(ctx context.Context, key Key, approver int64) error {
+	if approver <= 0 {
+		return fmt.Errorf("join: an approval needs the approving owner's id: %w", ErrConfig)
+	}
+	if !validKey(key) || approver == key.ID {
 		return ErrNotFound
 	}
-	ok, err := q.cfg.Store.Approve(ctx, key, q.since())
+	ok, err := q.cfg.Store.Approve(ctx, key, approver, q.now(), q.since())
 	if err != nil {
 		return err
 	}
@@ -254,12 +307,13 @@ func (q *Requests) Expire(ctx context.Context) (int, error) {
 	return q.cfg.Store.Expire(ctx, q.since())
 }
 
-// Decide applies an owner's decision from the queue form. The app checks
-// that the actor is an owner and checks CSRF first.
-func (q *Requests) Decide(ctx context.Context, d Decision) error {
+// Decide applies an owner's decision from the queue form. owner is the
+// deciding owner's account id. The app checks that the actor is an owner and
+// checks CSRF first.
+func (q *Requests) Decide(ctx context.Context, d Decision, owner int64) error {
 	switch d.Action {
 	case Approve:
-		return q.Approve(ctx, d.Key)
+		return q.Approve(ctx, d.Key, owner)
 	case Decline:
 		return q.Decline(ctx, d.Key)
 	}

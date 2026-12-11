@@ -17,7 +17,7 @@ import (
 type broken struct {
 	*Memory
 	racyCap, sharedNames, removeMembers, approveExpired, approveAnyKey,
-	approvePromotes, expireMembers, expireEdge, signInPending, keepIdentity bool
+	approvePromotes, forgetRecord, expireMembers, expireEdge, signInPending, keepIdentity bool
 }
 
 func (b *broken) Create(ctx context.Context, a join.NewAccount, limit int) (join.Request, error) {
@@ -64,7 +64,7 @@ func (b *broken) Remove(ctx context.Context, key join.Key) (bool, error) {
 	return b.Memory.Remove(ctx, key)
 }
 
-func (b *broken) Approve(ctx context.Context, key join.Key, since time.Time) (bool, error) {
+func (b *broken) Approve(ctx context.Context, key join.Key, approver int64, at, since time.Time) (bool, error) {
 	switch {
 	case b.approveExpired:
 		since = time.Time{}
@@ -73,7 +73,10 @@ func (b *broken) Approve(ctx context.Context, key join.Key, since time.Time) (bo
 			key.Nonce = r.Nonce
 		}
 	}
-	ok, err := b.Memory.Approve(ctx, key, since)
+	if b.forgetRecord {
+		approver, at = 0, time.Time{}
+	}
+	ok, err := b.Memory.Approve(ctx, key, approver, at, since)
 	if ok && b.approvePromotes {
 		b.mu.Lock()
 		b.accounts[b.find(key.ID)].Privileged = true
@@ -135,6 +138,7 @@ func TestCheckStoreCatchesBrokenStores(t *testing.T) {
 		"approve ignores expiry":              func(b *broken) { b.approveExpired = true },
 		"approve ignores the nonce":           func(b *broken) { b.approveAnyKey = true },
 		"approve grants a role":               func(b *broken) { b.approvePromotes = true },
+		"approve forgets who approved":        func(b *broken) { b.forgetRecord = true },
 		"expire deletes members":              func(b *broken) { b.expireMembers = true },
 		"expire keeps the boundary":           func(b *broken) { b.expireEdge = true },
 		"pending accounts sign in":            func(b *broken) { b.signInPending = true },

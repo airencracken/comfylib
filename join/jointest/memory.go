@@ -195,7 +195,7 @@ func (m *Memory) pending(key join.Key) int {
 }
 
 // Approve implements join.Store.
-func (m *Memory) Approve(_ context.Context, key join.Key, since time.Time) (bool, error) {
+func (m *Memory) Approve(_ context.Context, key join.Key, approver int64, at, since time.Time) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	i := m.pending(key)
@@ -204,7 +204,9 @@ func (m *Memory) Approve(_ context.Context, key join.Key, since time.Time) (bool
 	}
 	a := &m.accounts[i]
 	a.Privileged = false
-	a.Request = join.Request{ID: a.ID, Username: a.Username, State: join.Member}
+	a.Request.State = join.Member
+	a.Request.Nonce = ""
+	a.Request.Approved, a.Request.Approver = at, approver
 	return true, nil
 }
 

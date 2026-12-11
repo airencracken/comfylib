@@ -230,6 +230,11 @@ var templates = template.Must(template.New("join").Parse(
 		`<button type="submit" name="decision" value="decline" class="comfy-join-decline" aria-label="Decline and delete {{.Username}}">Decline</button>` +
 		`</form></li>{{end}}</ul>{{else}}<p class="comfy-join-empty">No requests are waiting.</p>{{end}}</section>{{end}}` +
 
+		`{{define "record"}}<section class="comfy-join-record" aria-label="How this account joined">` +
+		`<p>Joined by request on <time datetime="{{.RequestedISO}}">{{.Requested}}</time>, approved by {{if .Approver}}<bdi class="comfy-join-username">{{.Approver}}</bdi>{{else if .Gone}}an owner whose account is gone{{else}}an owner{{end}} on <time datetime="{{.ApprovedISO}}">{{.Approved}}</time>.</p>` +
+		`{{if .Message}}<figure class="comfy-join-quote"><figcaption>Their message</figcaption><p class="comfy-join-message" dir="auto">{{.Message}}</p></figure>{{end}}` +
+		`</section>{{end}}` +
+
 		`{{define "badge"}}<span class="comfy-join-badge" title="{{.Title}}"><span aria-hidden="true">{{.Text}}</span><span class="comfy-join-sr">{{.Title}}</span></span>{{end}}`))
 
 func render(name string, data any) template.HTML {
@@ -309,6 +314,36 @@ func (q Queue) HTML() template.HTML {
 		})
 	}
 	return render("queue", v)
+}
+
+// Record is the line on a member's admin entry saying the account joined by
+// request, with the original message.
+type Record struct {
+	Request Request
+	// Approver is the approving owner's display name. Leave it blank when
+	// Request.Approver is zero because that account is gone.
+	Approver string
+	Times    displaytime.Formatter
+}
+
+type recordView struct {
+	Requested, RequestedISO, Approved, ApprovedISO string
+	Approver, Message                              string
+	Gone                                           bool
+}
+
+// HTML renders the record, or nothing for an account that did not join by
+// request.
+func (r Record) HTML() template.HTML {
+	if !r.Request.JoinedByRequest() {
+		return ""
+	}
+	v := recordView{
+		Requested: r.Times.Date(r.Request.Requested), RequestedISO: displaytime.ISO(r.Request.Requested),
+		Approved: r.Times.Date(r.Request.Approved), ApprovedISO: displaytime.ISO(r.Request.Approved),
+		Approver: plaintext.Line(r.Approver, 80), Message: r.Request.Message, Gone: r.Request.Approver <= 0,
+	}
+	return render("record", v)
 }
 
 // Badge renders the count of waiting requests to sit beside the owners'

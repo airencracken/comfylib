@@ -45,7 +45,8 @@ func Example() {
 	fmt.Println(r.Username, r.State, err)
 	waiting, _ := requests.Count(context.Background())
 	fmt.Println(waiting, join.Badge(waiting) != "")
-	fmt.Println(requests.Approve(context.Background(), r.Key()))
+	owner := store.AddMember("olive", "olive password", true)
+	fmt.Println(requests.Approve(context.Background(), r.Key(), owner))
 	// Output:
 	// bea pending <nil>
 	// 1 true

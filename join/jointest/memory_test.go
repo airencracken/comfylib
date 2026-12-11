@@ -42,6 +42,7 @@ func TestMemoryKeepsTheStoreContract(t *testing.T) {
 // waiting ticket there, and the API refuses pending accounts' keys.
 type app struct {
 	mu       sync.Mutex
+	owner    int64
 	store    *jointest.Memory
 	mode     join.Mode
 	now      time.Time
@@ -58,7 +59,7 @@ func newApp(t *testing.T) *app {
 	t.Helper()
 	a := &app{store: jointest.NewMemory(), mode: join.ModeInviteOnly, now: jointest.Start,
 		sessions: map[string]int64{}, keys: map[string]int64{}, mux: http.NewServeMux()}
-	a.store.AddMember("owner", "owner password 1", true)
+	a.owner = a.store.AddMember("owner", "owner password 1", true)
 	var err error
 	a.requests, err = join.New(join.Config{
 		Store:    a.store,
@@ -66,13 +67,16 @@ func newApp(t *testing.T) *app {
 		Hash:     jointest.Hash,
 		Username: func(string) error { return nil },
 		Secret:   []byte(strings.Repeat("k", 32)),
-		Now:      func() time.Time { a.mu.Lock(); defer a.mu.Unlock(); return a.now },
+		Limits: func(context.Context) (join.Limits, error) {
+			return join.Limits{Waiting: 50, PerHour: join.MaxPerHour}, nil
+		},
+		Now: func() time.Time { a.mu.Lock(); defer a.mu.Unlock(); return a.now },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	a.pages, err = a.requests.Pages(join.PagesConfig{Prefix: "/join", SignIn: "/login", Cookie: "testapp",
-		RateKey: func(*http.Request) string { return "client" }, Limiter: unlimited{}})
+		RateKey: func(*http.Request) string { return "client" }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,10 +88,6 @@ func newApp(t *testing.T) *app {
 	a.mux.HandleFunc("GET /api/v1/photos", a.api)
 	return a
 }
-
-type unlimited struct{}
-
-func (unlimited) Allow(string) (bool, time.Duration) { return true, 0 }
 
 func (a *app) login(w http.ResponseWriter, r *http.Request) {
 	id, err := a.store.Authenticate(r.Context(), r.PostFormValue("username"), r.PostFormValue("password"))
@@ -192,6 +192,7 @@ func routesSetup(a *app) jointest.RoutesSetup {
 			a.mu.Unlock()
 			return func(r *http.Request) { r.Header.Set("Authorization", "Bearer planted") }
 		},
+		Owner:      a.owner,
 		Privileged: func(_ *testing.T, id int64) bool { return a.store.Privileged(id) },
 		Advance:    func(_ *testing.T, d time.Duration) { a.mu.Lock(); a.now = a.now.Add(d); a.mu.Unlock() },
 		Forbidden:  []string{"household photos"},

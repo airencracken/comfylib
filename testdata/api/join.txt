@@ -11,6 +11,21 @@ const (
 )
 
 const (
+	MinWaiting = 1
+	MaxWaiting = 1000
+
+	DefaultPerHour = 5
+
+	MinPerHour = 1
+	MaxPerHour = 60
+)
+
+const (
+	FieldWaiting = "waiting_limit"
+	FieldPerHour = "hourly_limit"
+)
+
+const (
 	MaxMessage = 500
 
 	MaxUsername = 64
@@ -78,7 +93,9 @@ type Config struct {
 
 	Secret []byte
 
-	Limit int
+	Limits func(ctx context.Context) (Limits, error)
+
+	Taken string
 
 	Notify func(ctx context.Context, request Request) error
 
@@ -125,9 +142,29 @@ type Key struct {
 	Nonce string
 }
 
-type Limiter interface {
-	Allow(key string) (ok bool, retryAfter time.Duration)
+type Limits struct {
+	Waiting int
+
+	PerHour int
 }
+
+func DefaultLimits() Limits
+
+func ParseLimits(waiting, perHour string) (Limits, error)
+
+func ParseLimitsForm(values url.Values) (Limits, error)
+
+func (l Limits) Valid() bool
+
+type LimitsForm struct {
+	Action          string
+	CSRFField, CSRF string
+
+	Limits        Limits
+	Error, Notice string
+}
+
+func (f LimitsForm) HTML() template.HTML
 
 type Mail struct {
 	To string
@@ -158,6 +195,10 @@ const (
 func Modes() []Mode
 
 func ParseMode(raw string, fallback Mode, allowed ...Mode) (Mode, error)
+
+func (m Mode) AcceptsRequests() bool
+
+func (m Mode) AdmitsInvitations() bool
 
 func (m Mode) Label() string
 
@@ -214,8 +255,6 @@ type PagesConfig struct {
 
 	RateKey func(*http.Request) string
 
-	Limiter Limiter
-
 	Site string
 
 	UsernameHint string
@@ -243,6 +282,8 @@ const (
 	ErrUsernameShape Problem = "Choose a username without spaces or invisible characters."
 )
 
+const ErrLimits Problem = "Choose 1 to 1000 waiting requests and 1 to 60 requests an hour from one visitor."
+
 func (p Problem) Error() string
 
 type Queue struct {
@@ -263,6 +304,15 @@ type Queue struct {
 
 func (q Queue) HTML() template.HTML
 
+type Record struct {
+	Request Request
+
+	Approver string
+	Times    displaytime.Formatter
+}
+
+func (r Record) HTML() template.HTML
+
 type Request struct {
 	ID int64
 
@@ -277,9 +327,14 @@ type Request struct {
 	Nonce string
 
 	State State
+
+	Approved time.Time
+	Approver int64
 }
 
 func (r Request) Expires() time.Time
+
+func (r Request) JoinedByRequest() bool
 
 func (r Request) Key() Key
 
@@ -291,15 +346,17 @@ type Requests struct {
 
 func New(cfg Config) (*Requests, error)
 
-func (q *Requests) Approve(ctx context.Context, key Key) error
+func (q *Requests) Approve(ctx context.Context, key Key, approver int64) error
 
 func (q *Requests) Count(ctx context.Context) (int, error)
 
-func (q *Requests) Decide(ctx context.Context, d Decision) error
+func (q *Requests) Decide(ctx context.Context, d Decision, owner int64) error
 
 func (q *Requests) Decline(ctx context.Context, key Key) error
 
 func (q *Requests) Expire(ctx context.Context) (int, error)
+
+func (q *Requests) Limits(ctx context.Context) (Limits, error)
 
 func (q *Requests) List(ctx context.Context) ([]Request, error)
 
@@ -312,6 +369,8 @@ func (q *Requests) Pages(cfg PagesConfig) (*Pages, error)
 func (q *Requests) Paused(ctx context.Context) (bool, error)
 
 func (q *Requests) Submit(ctx context.Context, s Submission) (Request, error)
+
+func (q *Requests) Text(err error) string
 
 func (q *Requests) Withdraw(ctx context.Context, key Key) error
 
@@ -332,7 +391,7 @@ type Store interface {
 
 	Count(ctx context.Context, since time.Time) (int, error)
 
-	Approve(ctx context.Context, key Key, since time.Time) (bool, error)
+	Approve(ctx context.Context, key Key, approver int64, at, since time.Time) (bool, error)
 
 	Remove(ctx context.Context, key Key) (bool, error)
 

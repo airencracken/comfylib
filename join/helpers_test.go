@@ -29,6 +29,8 @@ type fixture struct {
 	mode      join.Mode
 	store     *jointest.Memory
 	member    int64
+	owner     int64
+	limits    join.Limits
 	requests  *join.Requests
 	notified  []join.Request
 	notifyErr error
@@ -36,8 +38,9 @@ type fixture struct {
 
 func newFixture(t *testing.T, edit ...func(*join.Config)) *fixture {
 	t.Helper()
-	f := &fixture{now: t0, mode: join.ModeRequests, store: jointest.NewMemory()}
+	f := &fixture{now: t0, mode: join.ModeRequests, store: jointest.NewMemory(), limits: join.DefaultLimits()}
 	f.member = f.store.AddMember("alice", "alice password", false)
+	f.owner = f.store.AddMember("olive", "olive password", true)
 	cfg := join.Config{
 		Store: f.store,
 		Mode: func(context.Context) (join.Mode, error) {
@@ -53,7 +56,12 @@ func newFixture(t *testing.T, edit ...func(*join.Config)) *fixture {
 			return nil
 		},
 		Secret: secret,
-		Log:    slog.New(slog.DiscardHandler),
+		Limits: func(context.Context) (join.Limits, error) {
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			return f.limits, nil
+		},
+		Log: slog.New(slog.DiscardHandler),
 		Now: func() time.Time {
 			f.mu.Lock()
 			defer f.mu.Unlock()
@@ -80,6 +88,12 @@ func (f *fixture) advance(d time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.now = f.now.Add(d)
+}
+
+func (f *fixture) setLimits(l join.Limits) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.limits = l
 }
 
 func (f *fixture) setMode(m join.Mode) {

@@ -192,7 +192,9 @@ func TestEveryJoinClassIsStyled(t *testing.T) {
 		string(join.Form{Action: "/j", Paused: true}.HTML()) +
 		string(join.Waiting{Request: r, Withdraw: "/w", Leave: "/l"}.HTML()) +
 		string(join.Queue{Requests: []join.Request{r, {ID: 2, Username: "v", Requested: t0, State: join.Pending}}, Action: "/q", Now: t0}.HTML()) +
-		string(join.Queue{Action: "/q"}.HTML()) + string(join.Badge(4)) + pageMarkup(t)
+		string(join.Queue{Action: "/q"}.HTML()) + string(join.Badge(4)) + pageMarkup(t) +
+		string(join.LimitsForm{Action: "/l", Error: "e", Notice: "n"}.HTML()) +
+		string(join.Record{Request: join.Request{ID: 3, Username: "w", Message: "m", Requested: t0, State: join.Member, Approved: t0, Approver: 1}, Approver: "o"}.HTML())
 	classes := map[string]bool{}
 	for _, attr := range regexp.MustCompile(`class="([^"]*)"`).FindAllStringSubmatch(markup, -1) {
 		for _, c := range strings.Fields(attr[1]) {

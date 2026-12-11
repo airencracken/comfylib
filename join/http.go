@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/airencracken/comfylib/csp"
@@ -30,7 +31,6 @@ const (
 	formPurpose      = "comfy-join-form-v1"
 	waitingPurpose   = "comfy-join-waiting-v1"
 	maxBody          = 16 << 10
-	defaultPerHour   = 5
 	formCookieMaxAge = 2 * 60 * 60
 )
 
@@ -68,8 +68,6 @@ type PagesConfig struct {
 	// RateKey returns the client's key under the app's trusted-proxy
 	// policy, such as clientip.NetworkKey of the client address. Required.
 	RateKey func(*http.Request) string
-	// Limiter limits requests per RateKey; nil means 5 an hour.
-	Limiter Limiter
 	// Site names the app or household on the pages.
 	Site string
 	// UsernameHint describes the app's username rule on the form.
@@ -88,6 +86,12 @@ type PagesConfig struct {
 type Pages struct {
 	q   *Requests
 	cfg PagesConfig
+
+	// The per-visitor limiter for the owner's current hourly rate. A new
+	// rate replaces it, which starts every visitor's hour afresh.
+	mu      sync.Mutex
+	perHour int
+	window  *ratelimit.Window
 }
 
 // Pages checks cfg and returns the pages for these requests.
@@ -96,9 +100,6 @@ func (q *Requests) Pages(cfg PagesConfig) (*Pages, error) {
 	if prefix == "" || prefix != cfg.Prefix || prefix == "/" || strings.HasSuffix(prefix, "/") || strings.ContainsAny(prefix, "?#") ||
 		local(cfg.SignIn) == "" || !ValidVia(cfg.Cookie) || cfg.RateKey == nil {
 		return nil, ErrConfig
-	}
-	if cfg.Limiter == nil {
-		cfg.Limiter = ratelimit.NewWindow(ratelimit.WindowConfig{Attempts: defaultPerHour, Interval: time.Hour, RejectNew: true})
 	}
 	return &Pages{q: q, cfg: cfg}, nil
 }
@@ -281,7 +282,12 @@ func (p *Pages) submit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s := ParseForm(r.PostForm)
-	if ok, _ := p.cfg.Limiter.Allow("join:" + p.cfg.RateKey(r)); !ok {
+	allowed, err := p.allow(r)
+	if err != nil {
+		p.failed(w, r, "read the limits", err)
+		return
+	}
+	if !allowed {
 		p.renderForm(w, r, http.StatusTooManyRequests, Form{Username: s.Username, Message: s.Message, Error: ErrLimited.Error()})
 		return
 	}
@@ -294,7 +300,7 @@ func (p *Pages) submit(w http.ResponseWriter, r *http.Request) {
 		p.renderForm(w, r, http.StatusServiceUnavailable, Form{Paused: true})
 		return
 	case IsProblem(err):
-		p.renderForm(w, r, problemStatus(err), Form{Username: s.Username, Message: s.Message, Error: err.Error()})
+		p.renderForm(w, r, problemStatus(err), Form{Username: s.Username, Message: s.Message, Error: p.q.Text(err)})
 		return
 	case err != nil:
 		p.failed(w, r, "make a request", err)
@@ -302,6 +308,24 @@ func (p *Pages) submit(w http.ResponseWriter, r *http.Request) {
 	}
 	p.issue(w, request)
 	http.Redirect(w, r, p.WaitingPath(), http.StatusSeeOther)
+}
+
+// allow spends one of the visitor's requests this hour under the owner's
+// current rate.
+func (p *Pages) allow(r *http.Request) (bool, error) {
+	limits, err := p.q.Limits(r.Context())
+	if err != nil {
+		return false, err
+	}
+	p.mu.Lock()
+	if p.window == nil || p.perHour != limits.PerHour {
+		p.window = ratelimit.NewWindow(ratelimit.WindowConfig{Attempts: limits.PerHour, Interval: time.Hour, RejectNew: true, Clock: p.q.cfg.Now})
+		p.perHour = limits.PerHour
+	}
+	window := p.window
+	p.mu.Unlock()
+	ok, _ := window.Allow("join:" + p.cfg.RateKey(r))
+	return ok, nil
 }
 
 func problemStatus(err error) int {

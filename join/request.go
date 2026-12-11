@@ -135,7 +135,8 @@ func ValidNonce(s string) bool {
 	return len(s) == NonceLength && strings.Trim(s, "0123456789abcdef") == ""
 }
 
-// Request is a pending account as a Store returns it.
+// Request is a pending account, or an account that joined by request, as a
+// Store returns it.
 type Request struct {
 	// ID is the account's id in the app's users table.
 	ID int64
@@ -147,13 +148,23 @@ type Request struct {
 	// such as "form", "board" or "provider".
 	Via string
 	// Requested is when the request was made: UTC and whole seconds. It is
-	// zero for an account that is a Member.
+	// zero for a member who did not join by request.
 	Requested time.Time
 	// Nonce is the request's random nonce, empty for a Member.
 	Nonce string
 	// State is Pending, or Member once approved.
 	State State
+	// Approved is when an owner approved the request, and Approver who did:
+	// the owner's account id, or zero once that account is gone. Both are
+	// zero for a pending account and for a member who did not join by
+	// request.
+	Approved time.Time
+	Approver int64
 }
+
+// JoinedByRequest reports whether a member's account began as an approved
+// request.
+func (r Request) JoinedByRequest() bool { return r.State == Member && !r.Approved.IsZero() }
 
 // Key returns the request's key.
 func (r Request) Key() Key { return Key{ID: r.ID, Nonce: r.Nonce} }
@@ -197,9 +208,10 @@ type Store interface {
 	// Concurrent creates can never pass the limit or share a username.
 	Create(ctx context.Context, account NewAccount, limit int) (Request, error)
 	// Lookup returns the account with the id: a pending one with every
-	// field, including its nonce, or an ordinary one with ID, Username and
-	// State Member and no nonce. It
-	// returns ErrNotFound when no account has the id.
+	// field, including its nonce; a member who joined by request with every
+	// field but the nonce, including Approved and Approver; or another member
+	// with ID, Username and State Member alone. It returns ErrNotFound when
+	// no account has the id.
 	Lookup(ctx context.Context, id int64) (Request, error)
 	// List returns the pending requests requested after since, oldest
 	// first (by Requested, then by ID).
@@ -208,10 +220,11 @@ type Store interface {
 	Count(ctx context.Context, since time.Time) (int, error)
 	// Approve makes the pending account with the key an ordinary member, in
 	// one statement, only while it is pending, its nonce equals key.Nonce
-	// and its Requested is after since. It clears the message and the
-	// nonce. It never grants an owner or administrator role. It reports
-	// whether it changed a row.
-	Approve(ctx context.Context, key Key, since time.Time) (bool, error)
+	// and its Requested is after since. It records approver and at, keeps
+	// the message, the request time and Via as the account's record, and
+	// clears the nonce. It never grants an owner or administrator role. It
+	// reports whether it changed a row.
+	Approve(ctx context.Context, key Key, approver int64, at, since time.Time) (bool, error)
 	// Remove deletes the account with the key only while it is pending and
 	// its nonce equals key.Nonce, so it can never delete an ordinary member
 	// or a later account that took the same id. It reports whether it
@@ -233,7 +246,8 @@ const (
 	ModeRequests Mode = "requests"
 	// ModeInviteOnly lets only people with an invitation register.
 	ModeInviteOnly Mode = "invite-only"
-	// ModeClosed lets nobody register on the web.
+	// ModeClosed lets nobody register on the web, not even with an
+	// invitation.
 	ModeClosed Mode = "closed"
 )
 
@@ -241,7 +255,7 @@ var modeLabels = map[Mode]string{
 	ModeOpen:       "Anyone can join",
 	ModeRequests:   "Anyone can ask to join; an owner approves each account",
 	ModeInviteOnly: "Only people with an invitation can join",
-	ModeClosed:     "Nobody can join",
+	ModeClosed:     "Nobody can join, not even with an invitation",
 }
 
 // Modes returns every mode, most open first.
@@ -249,6 +263,17 @@ func Modes() []Mode { return []Mode{ModeOpen, ModeRequests, ModeInviteOnly, Mode
 
 // Label describes the mode for a settings page.
 func (m Mode) Label() string { return modeLabels[m] }
+
+// AcceptsRequests reports whether people without an invitation may ask to
+// join.
+func (m Mode) AcceptsRequests() bool { return m == ModeRequests }
+
+// AdmitsInvitations reports whether a valid invitation makes an account, at
+// once and without approval. Every mode admits invitations except
+// ModeClosed, in which nobody makes an account on the web.
+func (m Mode) AdmitsInvitations() bool {
+	return m == ModeOpen || m == ModeRequests || m == ModeInviteOnly
+}
 
 // Valid reports whether m is one of the modes.
 func (m Mode) Valid() bool { _, ok := modeLabels[m]; return ok }

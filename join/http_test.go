@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/airencracken/comfylib/join"
-	"github.com/airencracken/comfylib/ratelimit"
 )
 
 type site struct {
@@ -31,7 +30,6 @@ func newSite(t *testing.T, edit ...func(*join.PagesConfig)) *site {
 	f := newFixture(t)
 	cfg := join.PagesConfig{Prefix: "/join", SignIn: "/login", Cookie: "testapp", Site: "The Millers",
 		RateKey: func(*http.Request) string { return "client" },
-		Limiter: ratelimit.NewWindow(ratelimit.WindowConfig{Attempts: 100, Interval: time.Hour}),
 		Page:    join.Page{Stylesheets: []string{"/static/app.css", "https://evil.example/x.css"}}}
 	for _, e := range edit {
 		e(&cfg)
@@ -210,7 +208,9 @@ func TestFormRefusesPostsWithoutItsToken(t *testing.T) {
 	if a := s.do(t, http.MethodPost, "/join", good); a.status != http.StatusForbidden {
 		t.Errorf("no token = %d", a.status)
 	}
-	good.Set(join.CSRFField, "0"+token(t, form.body)[1:])
+	wrong := []byte(token(t, form.body))
+	wrong[0] = map[bool]byte{true: '1', false: '0'}[wrong[0] == '0']
+	good.Set(join.CSRFField, string(wrong))
 	if a := s.do(t, http.MethodPost, "/join", good); a.status != http.StatusForbidden {
 		t.Errorf("wrong token = %d", a.status)
 	}
@@ -257,9 +257,8 @@ func TestFormShowsProblemsAndKeepsWhatWasTyped(t *testing.T) {
 }
 
 func TestPausedFormAndRateLimit(t *testing.T) {
-	s := newSite(t, func(c *join.PagesConfig) {
-		c.Limiter = ratelimit.NewWindow(ratelimit.WindowConfig{Attempts: 2, Interval: time.Hour})
-	})
+	s := newSite(t)
+	s.setLimits(join.Limits{Waiting: 50, PerHour: 2})
 	s.ask(t, "one")
 	s.jar = map[string]*http.Cookie{}
 	s.ask(t, "two")
@@ -295,7 +294,7 @@ func TestWaitingPageAfterEachAnswer(t *testing.T) {
 	s := newSite(t)
 	s.ask(t, "joiner")
 	list, _ := s.requests.List(ctx)
-	if err := s.requests.Approve(ctx, list[0].Key()); err != nil {
+	if err := s.requests.Approve(ctx, list[0].Key(), s.owner); err != nil {
 		t.Fatal(err)
 	}
 	a := s.do(t, http.MethodGet, "/join/waiting", nil)

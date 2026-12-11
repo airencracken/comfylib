@@ -4,12 +4,19 @@
 // app. They choose a username and password and write a short message to the
 // owners; that makes a pending account, which can do nothing until an owner
 // approves it. Owners see the queue, approve or decline each request, and a
-// request nobody answers is deleted after 30 days.
+// request nobody answers is deleted after 30 days. Approval keeps the
+// message and records which owner approved and when, so a member's admin
+// entry can show how they joined ([Record]).
+//
+// A valid invitation always skips approval, in every mode but [ModeClosed],
+// which refuses invitations too ([Mode.AdmitsInvitations]).
 //
 // comfylib owns what is the same in every app: the sign-up modes, the
-// request form and its checks, the cap on outstanding requests, the waiting
-// page a pending account sees instead of the app, the signed waiting ticket
-// that page runs on, the owner queue, the badge and the owners' email.
+// request form and its checks, the cap on outstanding requests and the
+// per-visitor rate, which owners change while the app runs ([Limits]), the
+// waiting page a pending account sees instead of the app, the signed waiting
+// ticket that page runs on, the owner queue, the badge and the owners'
+// email.
 //
 // The app owns its accounts. It keeps the pending state on its own users
 // table through a small [Store], hashes passwords, applies its username

@@ -33,7 +33,7 @@ func NewMemory() *Memory
 
 func (m *Memory) AddMember(username, password string, privileged bool) int64
 
-func (m *Memory) Approve(_ context.Context, key join.Key, since time.Time) (bool, error)
+func (m *Memory) Approve(_ context.Context, key join.Key, approver int64, at, since time.Time) (bool, error)
 
 func (m *Memory) Authenticate(_ context.Context, username, password string) (int64, error)
 
@@ -72,6 +72,8 @@ type RoutesSetup struct {
 	APIRoutes []Route
 
 	APICredential func(t *testing.T, id int64) func(*http.Request)
+
+	Owner int64
 
 	Privileged func(t *testing.T, id int64) bool
 

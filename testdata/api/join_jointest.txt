@@ -1,0 +1,95 @@
+package jointest // import "github.com/airencracken/comfylib/join/jointest"
+
+const (
+	Existing         = "existing"
+	ExistingPassword = "existing password 1"
+	Password         = "requester password 1"
+)
+
+var ErrSignIn = errors.New("jointest: wrong username or password")
+
+var Start = time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
+
+func CheckRoutes(t *testing.T, s RoutesSetup)
+
+func CheckStore(t *testing.T, setup StoreSetup)
+
+func Hash(password string) (string, error)
+
+type Account struct {
+	ID           int64
+	Username     string
+	PasswordHash string
+	Privileged   bool
+	Request      join.Request
+	Identity     join.Identity
+}
+
+type Memory struct {
+	// contains filtered or unexported fields
+}
+
+func NewMemory() *Memory
+
+func (m *Memory) AddMember(username, password string, privileged bool) int64
+
+func (m *Memory) Approve(_ context.Context, key join.Key, since time.Time) (bool, error)
+
+func (m *Memory) Authenticate(_ context.Context, username, password string) (int64, error)
+
+func (m *Memory) Count(_ context.Context, since time.Time) (int, error)
+
+func (m *Memory) Create(_ context.Context, account join.NewAccount, limit int) (join.Request, error)
+
+func (m *Memory) Expire(_ context.Context, before time.Time) (int, error)
+
+func (m *Memory) IdentityOwner(identity join.Identity) (int64, bool)
+
+func (m *Memory) List(_ context.Context, since time.Time) ([]join.Request, error)
+
+func (m *Memory) Lookup(_ context.Context, id int64) (join.Request, error)
+
+func (m *Memory) Privileged(id int64) bool
+
+func (m *Memory) Remove(_ context.Context, key join.Key) (bool, error)
+
+type Route struct {
+	Method, Path string
+}
+
+type RoutesSetup struct {
+	Handler http.Handler
+
+	Requests *join.Requests
+	Pages    *join.Pages
+
+	Open func(t *testing.T)
+
+	SignIn func(t *testing.T, username, password string) []*http.Cookie
+
+	MemberRoutes []string
+
+	APIRoutes []Route
+
+	APICredential func(t *testing.T, id int64) func(*http.Request)
+
+	Privileged func(t *testing.T, id int64) bool
+
+	Advance func(t *testing.T, d time.Duration)
+
+	Forbidden []string
+}
+
+type StoreSetup struct {
+	Open func(t *testing.T) (join.Store, int64)
+
+	Hash func(password string) (string, error)
+
+	Authenticate func(t *testing.T, s join.Store, username, password string) (int64, error)
+
+	Privileged func(t *testing.T, s join.Store, id int64) bool
+
+	IdentityOwner func(t *testing.T, s join.Store, identity join.Identity) (int64, bool)
+
+	Rounds int
+}

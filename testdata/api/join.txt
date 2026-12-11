@@ -1,0 +1,368 @@
+package join // import "github.com/airencracken/comfylib/join"
+
+const (
+	FieldUsername = "username"
+	FieldPassword = "password"
+	FieldConfirm  = "confirm"
+	FieldMessage  = "message"
+
+	FieldRequest  = "request"
+	FieldDecision = "decision"
+)
+
+const (
+	MaxMessage = 500
+
+	MaxUsername = 64
+
+	DefaultLimit = 50
+
+	Lifetime = 30 * 24 * time.Hour
+)
+
+const (
+	CSRFField = "comfy_join_csrf"
+)
+
+const (
+	TicketLength = (ticketBytes*8 + 5) / 6
+)
+
+const TicketLifetime = 24 * time.Hour
+
+var (
+	ErrNotFound = errors.New("join: no such request")
+
+	ErrPending = errors.New("join: this account is waiting for an owner's approval")
+
+	ErrConfig = errors.New("join: incomplete configuration")
+
+	ErrDecision = errors.New("join: malformed decision")
+
+	ErrMode = errors.New("join: sign-up mode must be open, requests, invite-only or closed")
+)
+
+func Badge(count int) template.HTML
+
+func Clean(message string) (string, error)
+
+func IsProblem(err error) bool
+
+func OwnerMail(m Mail) (smtp.Message, error)
+
+func RequestField(k Key) string
+
+func ValidVia(via string) bool
+
+type Action string
+
+const (
+	Approve Action = "approve"
+	Decline Action = "decline"
+)
+
+type Config struct {
+	Store Store
+
+	Mode func(ctx context.Context) (Mode, error)
+
+	Hash func(password string) (string, error)
+
+	Username func(username string) error
+
+	Secret []byte
+
+	Limit int
+
+	Notify func(ctx context.Context, request Request) error
+
+	Log *slog.Logger
+
+	Now func() time.Time
+}
+
+type Decision struct {
+	Key    Key
+	Action Action
+}
+
+func ParseDecision(values url.Values) (Decision, error)
+
+type Form struct {
+	Action string
+
+	CSRFField, CSRF string
+
+	Site string
+
+	Username, Message string
+
+	UsernameHint string
+
+	Error string
+
+	Paused bool
+
+	SignIn string
+}
+
+func (f Form) HTML() template.HTML
+
+type Identity struct {
+	Issuer, Subject string
+}
+
+func (i Identity) IsZero() bool
+
+type Key struct {
+	ID        int64
+	Requested time.Time
+}
+
+type Limiter interface {
+	Allow(key string) (ok bool, retryAfter time.Duration)
+}
+
+type Mail struct {
+	To string
+
+	Site string
+
+	Queue string
+
+	Request Request
+
+	Waiting int
+
+	Times displaytime.Formatter
+}
+
+type Mode string
+
+const (
+	ModeOpen Mode = "open"
+
+	ModeRequests Mode = "requests"
+
+	ModeInviteOnly Mode = "invite-only"
+
+	ModeClosed Mode = "closed"
+)
+
+func Modes() []Mode
+
+func ParseMode(raw string, fallback Mode, allowed ...Mode) (Mode, error)
+
+func (m Mode) Label() string
+
+func (m Mode) Valid() bool
+
+type NewAccount struct {
+	Username string
+
+	PasswordHash string
+	Message      string
+	Via          string
+
+	Requested time.Time
+
+	Identity Identity
+}
+
+type Page struct {
+	Lang string
+
+	Stylesheets []string
+
+	Palette ui.Palette
+
+	Times displaytime.Formatter
+}
+
+type Pages struct {
+	// contains filtered or unexported fields
+}
+
+func (p *Pages) Pending(r *http.Request) (Request, bool)
+
+func (p *Pages) Prefix() string
+
+func (p *Pages) RedirectPending(w http.ResponseWriter, r *http.Request) bool
+
+func (p *Pages) ServeHTTP(w http.ResponseWriter, r *http.Request)
+
+func (p *Pages) SignedIn(w http.ResponseWriter, r *http.Request, id int64) error
+
+func (p *Pages) WaitingPath() string
+
+type PagesConfig struct {
+	Prefix string
+
+	SignIn string
+
+	Cookie string
+
+	Secure bool
+
+	RateKey func(*http.Request) string
+
+	Limiter Limiter
+
+	Site string
+
+	UsernameHint string
+
+	Layout func(w http.ResponseWriter, r *http.Request, status int, title string, content template.HTML)
+
+	Page Page
+}
+
+type Problem string
+
+const (
+	ErrTaken Problem = "That username is already taken."
+
+	ErrPaused Problem = "Requests to join are paused for now. Please try again later."
+
+	ErrClosed Problem = "This site is not taking requests to join."
+
+	ErrMessage Problem = "Keep the message to 500 characters."
+
+	ErrMismatch Problem = "The passwords do not match."
+
+	ErrLimited Problem = "Too many requests from your network. Please try again later."
+
+	ErrUsernameShape Problem = "Choose a username without spaces or invisible characters."
+)
+
+func (p Problem) Error() string
+
+type Queue struct {
+	Requests []Request
+
+	Action          string
+	CSRFField, CSRF string
+
+	Labels map[string]string
+
+	Now   time.Time
+	Times displaytime.Formatter
+
+	Notice string
+
+	Paused bool
+}
+
+func (q Queue) HTML() template.HTML
+
+type Request struct {
+	ID int64
+
+	Username string
+
+	Message string
+
+	Via string
+
+	Requested time.Time
+
+	State State
+}
+
+func (r Request) Expires() time.Time
+
+func (r Request) Key() Key
+
+func (r Request) Live(now time.Time) bool
+
+type Requests struct {
+	// contains filtered or unexported fields
+}
+
+func New(cfg Config) (*Requests, error)
+
+func (q *Requests) Approve(ctx context.Context, key Key) error
+
+func (q *Requests) Count(ctx context.Context) (int, error)
+
+func (q *Requests) Decide(ctx context.Context, d Decision) error
+
+func (q *Requests) Decline(ctx context.Context, key Key) error
+
+func (q *Requests) Expire(ctx context.Context) (int, error)
+
+func (q *Requests) List(ctx context.Context) ([]Request, error)
+
+func (q *Requests) Lookup(ctx context.Context, id int64) (Request, error)
+
+func (q *Requests) Open(ctx context.Context) (bool, error)
+
+func (q *Requests) Pages(cfg PagesConfig) (*Pages, error)
+
+func (q *Requests) Paused(ctx context.Context) (bool, error)
+
+func (q *Requests) Submit(ctx context.Context, s Submission) (Request, error)
+
+func (q *Requests) Withdraw(ctx context.Context, key Key) error
+
+type State string
+
+const (
+	Member State = "member"
+
+	Pending State = "pending"
+)
+
+type Store interface {
+	Create(ctx context.Context, account NewAccount, limit int) (Request, error)
+
+	Lookup(ctx context.Context, id int64) (Request, error)
+
+	List(ctx context.Context, since time.Time) ([]Request, error)
+
+	Count(ctx context.Context, since time.Time) (int, error)
+
+	Approve(ctx context.Context, key Key, since time.Time) (bool, error)
+
+	Remove(ctx context.Context, key Key) (bool, error)
+
+	Expire(ctx context.Context, before time.Time) (int, error)
+}
+
+type Submission struct {
+	Username string
+
+	Password, Confirm string
+
+	Message string
+
+	Via string
+
+	Identity Identity
+}
+
+func ParseForm(values url.Values) Submission
+
+type Ticket struct {
+	Key     Key
+	Expires time.Time
+}
+
+func ParseTicket(secret []byte, presented string, now time.Time) (Ticket, error)
+
+type UsernameError struct{ Err error }
+
+func (e *UsernameError) Error() string
+
+func (e *UsernameError) Unwrap() error
+
+type Waiting struct {
+	Request Request
+
+	Withdraw, Leave string
+	CSRFField, CSRF string
+	Site            string
+	Times           displaytime.Formatter
+}
+
+func (w Waiting) HTML() template.HTML

@@ -241,3 +241,39 @@ main:has(> .comfy-admin-dashboard) { box-sizing: border-box; display: block; wid
 .comfy-share-revoke-all-form button { justify-self: start; min-height: 44px; border: 1px solid var(--comfy-danger); }
 @media(max-width: 30rem) { .comfy-share-image { width: 100%; aspect-ratio: 16 / 9; } .comfy-share-button { width: 100%; justify-content: center; } .comfy-share-revoke-all-form button { justify-self: stretch; } }
 @media print { .comfy-share-button { color: var(--comfy-text); background: none; border: 1px solid var(--comfy-border); } }
+
+/* Requests to join (join). The request form and waiting page may stand
+   alone with no script; the queue and badge sit inside the app's pages. A
+   requester's message is plain text and keeps its line breaks. */
+.comfy-join-page { margin: 0; background: var(--comfy-surface); color: var(--comfy-text); font: var(--comfy-text-base)/1.6 var(--comfy-font); color-scheme: light dark; }
+.comfy-join-main { box-sizing: border-box; max-width: 40rem; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem) 1rem; }
+.comfy-join { box-sizing: border-box; display: grid; gap: var(--comfy-space-3); padding: clamp(1rem, 4vw, 2rem); border: 1px solid var(--comfy-border); border-radius: var(--comfy-radius); background: var(--comfy-raised); min-width: 0; overflow-wrap: anywhere; }
+.comfy-join :where(h1, p, figure) { margin: 0; }
+.comfy-join h1 { font: var(--comfy-heading-weight) var(--comfy-text-xl)/1.25 var(--comfy-heading-font); }
+.comfy-join-lead, .comfy-join-aside { color: var(--comfy-text); }
+.comfy-join-form { display: grid; gap: var(--comfy-space-2); }
+.comfy-join-form input, .comfy-join-form textarea { box-sizing: border-box; width: 100%; min-height: 44px; font: inherit; }
+.comfy-join-form button, .comfy-join-actions button, .comfy-join-decide button { min-height: 44px; }
+.comfy-join-form button { justify-self: start; }
+.comfy-join-hint, .comfy-join-meta { color: var(--comfy-muted); font-size: var(--comfy-text-sm); }
+.comfy-join-hint { margin: 0; }
+.comfy-join-username { font-weight: 650; unicode-bidi: isolate; }
+.comfy-join-quote { padding: var(--comfy-space-2) var(--comfy-space-3); border-inline-start: 4px solid var(--comfy-accent); border-radius: var(--comfy-radius-small); background: var(--comfy-surface); }
+.comfy-join-quote figcaption { color: var(--comfy-muted); font-size: var(--comfy-text-sm); }
+.comfy-join-message { margin: 0; white-space: pre-line; unicode-bidi: isolate; overflow-wrap: anywhere; }
+.comfy-join-actions { display: flex; flex-wrap: wrap; gap: var(--comfy-space-2); }
+.comfy-join-actions form, .comfy-join-decide { margin: 0; }
+.comfy-join-withdraw, .comfy-join-decline { color: var(--comfy-danger); }
+.comfy-join-button { display: inline-flex; align-items: center; min-height: 44px; padding: .6rem 1.1rem; border-radius: var(--comfy-radius-small); background: var(--comfy-accent); color: var(--comfy-accent-text); font-weight: 650; text-decoration: none; }
+.comfy-join-waiting { border-inline-start: 4px solid var(--comfy-accent); }
+.comfy-join-queue { display: grid; gap: var(--comfy-space-2); }
+.comfy-join-queue h2 { margin: 0; font: var(--comfy-heading-weight) var(--comfy-text-lg)/1.3 var(--comfy-heading-font); }
+.comfy-join-requests { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.comfy-join-request { display: grid; gap: var(--comfy-space-1); padding-block: var(--comfy-space-2); border-bottom: 1px solid var(--comfy-border); min-width: 0; }
+.comfy-join-request-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem var(--comfy-space-2); margin: 0; }
+.comfy-join-decide { display: flex; flex-wrap: wrap; gap: var(--comfy-space-2); }
+.comfy-join-empty { color: var(--comfy-muted); }
+.comfy-join-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 1.4em; padding: 0 .4em; margin-inline-start: .3em; border-radius: 999px; background: var(--comfy-danger); color: #fff; font-size: var(--comfy-text-sm); font-weight: 700; line-height: 1.4; vertical-align: middle; }
+.comfy-join-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media(max-width: 30rem) { .comfy-join-actions, .comfy-join-decide { flex-direction: column; } .comfy-join-actions button, .comfy-join-decide button { width: 100%; } }
+@media(forced-colors: active) { .comfy-join-badge { border: 1px solid CanvasText; } }

@@ -1,6 +1,6 @@
 # Release notes
 
-## Unreleased
+## 0.17.0
 
 - `sharelink` gives members one way to stop all of their own working share links at once. `Links.RevokeAllMine` revokes only the signed-in member's working links, whatever the owner flag says, works while the owner has turned sharing off, and reports how many it revoked; `Links.WorkingMine` counts them. `RevokeAll` renders the "Revoke all my links" control: the number of working links, what revoking means for people holding them, and a disclosure with the form, its CSRF field and a required confirmation box, which `ParseRevokeAll` checks again on the server. It works without JavaScript, renders nothing when there is nothing to revoke, and announces `RevokedNotice(n)` afterwards. `MemberLinks` composes a member's own links page from it and `List`, with a notice while sharing is off. Styles are in `components.css`. `sharelinktest.CheckRevokeAll` checks an app's revoke-all route: CSRF and confirmation required, only the poster's working links revoked even when the form names another member or the owner, revoked and expired links untouched, and revoking while sharing is off. `CheckStore` now also requires `RevokeMember` to count only working links, keep an earlier revocation time, and count exactly while the member makes links concurrently. Imvault and Tidings adopt it next; see [share links](share-links.md#6-a-members-own-links-page-and-revoke-all-my-links).
 

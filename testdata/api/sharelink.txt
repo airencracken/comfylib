@@ -85,6 +85,8 @@ func SetHeaders(h http.Header, policy csp.Policy)
 
 func ValidItem(item Item) bool
 
+func WantsText(r *http.Request) bool
+
 func WriteCard(w http.ResponseWriter, r *http.Request, page Page, card Card) error
 
 func WriteUnavailable(w http.ResponseWriter, r *http.Request, page Page)
@@ -264,6 +266,8 @@ func New(cfg Config) (*Links, error)
 func (l *Links) Create(ctx context.Context, req Request) (Created, error)
 
 func (l *Links) Enabled(ctx context.Context) (bool, error)
+
+func (l *Links) History(ctx context.Context, actor Actor, filter Filter) ([]Link, error)
 
 func (l *Links) List(ctx context.Context, actor Actor, filter Filter) ([]Link, error)
 

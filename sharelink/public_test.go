@@ -336,3 +336,30 @@ func TestWriteCardForAppPages(t *testing.T) {
 		t.Fatalf("WriteCard with a script allowance = %v, wrote %d bytes", err, rec.Body.Len())
 	}
 }
+
+func TestTextPreview(t *testing.T) {
+	card := sharelink.Card{Title: "Morning\x1b[2J news\u202e", Source: "Daily", Summary: "Preview", Note: "first\nsecond", Quotes: []string{"private selection"}, Sharer: "Lee", Action: sharelink.Action{Label: "Open", URL: "/secret"}}
+	for _, accept := range []string{"text/plain", "TEXT/PLAIN", "text/plain;q=0", "*/*", "text/html, text/plain", ""} {
+		req := httptest.NewRequest(http.MethodGet, "/share/code", nil)
+		req.Header.Set("Accept", accept)
+		w := httptest.NewRecorder()
+		if err := sharelink.WriteCard(w, req, sharelink.Page{}, card); err != nil {
+			t.Fatal(err)
+		}
+		want := strings.EqualFold(accept, "text/plain")
+		if strings.HasPrefix(w.Header().Get("Content-Type"), "text/plain") != want || w.Header().Get("Vary") != "Accept" {
+			t.Fatal(accept, w.Header())
+		}
+		if want {
+			body := w.Body.String()
+			for _, s := range []string{"Morning", "Preview", "private selection", "Note from Lee", "Shared by Lee"} {
+				if !strings.Contains(body, s) {
+					t.Error(s, body)
+				}
+			}
+			if strings.ContainsAny(body, "\x1b\u202e") || strings.Contains(body, "/secret") {
+				t.Fatal(body)
+			}
+		}
+	}
+}

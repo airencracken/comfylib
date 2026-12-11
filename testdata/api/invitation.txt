@@ -5,9 +5,22 @@ const (
 	MaxLifetimeDays     = 3650
 )
 
+const PageSize = 100
+
 func ExpiresAt(now time.Time, days int) *time.Time
 
 func ParseLifetimeDays(raw string, minDays, maxDays int) (int, error)
+
+type Browse struct {
+	Start    int64
+	OnlyOpen bool
+}
+
+func ParseBrowse(rawQuery string) (Browse, error)
+
+func (b Browse) Older(id int64) string
+
+func (b Browse) UpperID() int64
 
 type State struct {
 	Revoked       bool

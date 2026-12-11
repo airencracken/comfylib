@@ -391,3 +391,31 @@ func TestRevokeOnItem(t *testing.T) {
 	}
 	mustUnavailable(t, f, a.Token, "revoked through its item")
 }
+
+func TestManageHistory(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	me := sharelink.Actor{Member: alice}
+	old := f.create(t, alice, story)
+	var latest sharelink.Created
+	for range 5 {
+		latest = f.create(t, alice, story)
+		if err := f.links.Revoke(ctx, me, latest.Link.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.create(t, bob, story)
+	f.create(t, alice, other)
+	filter := sharelink.Filter{Member: bob, Item: story, Limit: 2}
+	got, err := f.links.History(ctx, me, filter)
+	if err != nil || len(got) != 2 || got[0].ID != latest.Link.ID || got[1].ID != old.Link.ID {
+		t.Fatal("lost working link, wrong scope or history order", err)
+	}
+	filter.Limit = 1
+	if got, err = f.links.History(ctx, me, filter); err != nil || len(got) != 1 || got[0].ID != old.Link.ID {
+		t.Fatal("history hid the only working link")
+	}
+	if _, err = f.links.History(ctx, sharelink.Actor{}, filter); !errors.Is(err, sharelink.ErrNotFound) {
+		t.Fatal(err)
+	}
+}

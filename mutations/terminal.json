@@ -22,5 +22,45 @@
     "after": "value = \"leaked-secret\"",
     "package": "./password",
     "run": "^TestHiddenInputFailuresReturnNoPassword$"
+  },
+  {
+    "name": "invitation cursor must advance",
+    "file": "invitation/browse.go",
+    "before": "id >= b.UpperID()",
+    "after": "id > b.UpperID()",
+    "package": "./invitation",
+    "run": "^TestBrowse$"
+  },
+  {
+    "name": "duplicate cursor",
+    "file": "invitation/browse.go",
+    "before": "len(q[\"start\"]) > 1",
+    "after": "len(q[\"start\"]) > 2",
+    "package": "./invitation",
+    "run": "^TestBrowse$"
+  },
+  {
+    "name": "preview hides internal action",
+    "file": "sharelink/text.go",
+    "before": "c.External && c.ActionURL",
+    "after": "c.ActionURL",
+    "package": "./sharelink",
+    "run": "^TestTextPreview$"
+  },
+  {
+    "name": "preview honors declined plain text",
+    "file": "sharelink/text.go",
+    "before": "strings.EqualFold(strings.TrimSpace(values[0]),",
+    "after": "strings.HasPrefix(strings.ToLower(strings.TrimSpace(values[0])),",
+    "package": "./sharelink",
+    "run": "^TestTextPreview$"
+  },
+  {
+    "name": "history loses older working links",
+    "file": "sharelink/history.go",
+    "before": "len(recent) < filter.Limit",
+    "after": "len(recent) <= filter.Limit",
+    "package": "./sharelink",
+    "run": "^TestManageHistory$"
   }
 ]

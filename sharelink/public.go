@@ -125,13 +125,18 @@ const (
 
 func write(w http.ResponseWriter, r *http.Request, status int, policy csp.Policy, view pageView) {
 	var body bytes.Buffer
-	if err := pageTemplate.ExecuteTemplate(&body, "page", view); err != nil {
+	contentType := "text/html; charset=utf-8"
+	w.Header().Add("Vary", "Accept")
+	if WantsText(r) {
+		contentType = "text/plain; charset=utf-8"
+		body.WriteString(textPreview(view))
+	} else if err := pageTemplate.ExecuteTemplate(&body, "page", view); err != nil {
 		status = http.StatusInternalServerError
 		body.Reset()
 		body.WriteString(failedTitle)
 	}
 	SetHeaders(w.Header(), policy)
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Content-Length", strconv.Itoa(body.Len()))
 	w.WriteHeader(status)
 	if r.Method != http.MethodHead {

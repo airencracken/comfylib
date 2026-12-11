@@ -158,7 +158,7 @@ func (q *Requests) prepare(ctx context.Context, s Submission) (NewAccount, error
 	if paused {
 		return NewAccount{}, ErrPaused
 	}
-	account := NewAccount{Username: s.Username, Message: message, Via: via, Requested: q.now(), Identity: s.Identity}
+	account := NewAccount{Username: s.Username, Message: message, Via: via, Requested: q.now(), Nonce: NewNonce(), Identity: s.Identity}
 	if s.Identity.IsZero() {
 		if account.PasswordHash, err = q.cfg.Hash(s.Password); err != nil {
 			return NewAccount{}, fmt.Errorf("join: hash the password: %w", err)
@@ -217,7 +217,7 @@ func (q *Requests) Approve(ctx context.Context, key Key) error {
 	if !validKey(key) {
 		return ErrNotFound
 	}
-	ok, err := q.cfg.Store.Approve(ctx, Key{ID: key.ID, Requested: stamp(key.Requested)}, q.since())
+	ok, err := q.cfg.Store.Approve(ctx, key, q.since())
 	if err != nil {
 		return err
 	}
@@ -234,7 +234,7 @@ func (q *Requests) Decline(ctx context.Context, key Key) error {
 	if !validKey(key) {
 		return ErrNotFound
 	}
-	ok, err := q.cfg.Store.Remove(ctx, Key{ID: key.ID, Requested: stamp(key.Requested)})
+	ok, err := q.cfg.Store.Remove(ctx, key)
 	if err != nil {
 		return err
 	}
@@ -274,7 +274,7 @@ func (q *Requests) Lookup(ctx context.Context, id int64) (Request, error) {
 	return q.cfg.Store.Lookup(ctx, id)
 }
 
-func validKey(k Key) bool { return k.ID > 0 && !k.Requested.IsZero() }
+func validKey(k Key) bool { return k.ID > 0 && ValidNonce(k.Nonce) }
 
 // IsProblem reports whether err is one the request form shows the requester
 // as it is, rather than a server error.

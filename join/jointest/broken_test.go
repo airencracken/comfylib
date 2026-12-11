@@ -70,7 +70,7 @@ func (b *broken) Approve(ctx context.Context, key join.Key, since time.Time) (bo
 		since = time.Time{}
 	case b.approveAnyKey:
 		if r, err := b.Lookup(ctx, key.ID); err == nil {
-			key.Requested = r.Requested
+			key.Nonce = r.Nonce
 		}
 	}
 	ok, err := b.Memory.Approve(ctx, key, since)
@@ -133,7 +133,7 @@ func TestCheckStoreCatchesBrokenStores(t *testing.T) {
 		"pending usernames not reserved":      func(b *broken) { b.sharedNames = true },
 		"remove deletes members":              func(b *broken) { b.removeMembers = true },
 		"approve ignores expiry":              func(b *broken) { b.approveExpired = true },
-		"approve ignores the requested time":  func(b *broken) { b.approveAnyKey = true },
+		"approve ignores the nonce":           func(b *broken) { b.approveAnyKey = true },
 		"approve grants a role":               func(b *broken) { b.approvePromotes = true },
 		"expire deletes members":              func(b *broken) { b.expireMembers = true },
 		"expire keeps the boundary":           func(b *broken) { b.expireEdge = true },

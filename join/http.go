@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"errors"
 	"html/template"
@@ -369,7 +370,7 @@ func (p *Pages) pending(ctx context.Context, r *http.Request) (Request, bool, er
 		}
 		return Request{}, false, err
 	}
-	if request.State != Pending || !request.Requested.Equal(t.Key.Requested) || !request.Live(p.q.cfg.Now()) {
+	if request.State != Pending || !sameNonce(request.Nonce, t.Key.Nonce) || !request.Live(p.q.cfg.Now()) {
 		return request, false, nil
 	}
 	return request, true, nil
@@ -386,6 +387,11 @@ func (p *Pages) RedirectPending(w http.ResponseWriter, r *http.Request) bool {
 	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, r, p.WaitingPath(), http.StatusSeeOther)
 	return true
+}
+
+// sameNonce compares a stored nonce with a presented one in constant time.
+func sameNonce(stored, presented string) bool {
+	return ValidNonce(stored) && subtle.ConstantTimeCompare([]byte(stored), []byte(presented)) == 1
 }
 
 func (p *Pages) waitingCSRF(raw string) string { return token.SessionCSRF(raw, waitingPurpose) }
@@ -406,7 +412,7 @@ func (p *Pages) waiting(w http.ResponseWriter, r *http.Request) {
 	case err == nil && request.State == Member:
 		v.Approved = true
 		p.clear(w)
-	case err != nil || !request.Requested.Equal(t.Key.Requested) || !request.Live(p.q.cfg.Now()):
+	case err != nil || !sameNonce(request.Nonce, t.Key.Nonce) || !request.Live(p.q.cfg.Now()):
 		v.Gone = true
 		p.clear(w)
 	default:

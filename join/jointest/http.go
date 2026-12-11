@@ -308,7 +308,7 @@ func (s RoutesSetup) checkApprove(t *testing.T) {
 }
 
 func (s RoutesSetup) checkDecline(t *testing.T) {
-	_, r := s.request(t, "joiner4")
+	stale, r := s.request(t, "joiner4")
 	if err := s.Requests.Decline(context.Background(), r.Key()); err != nil {
 		t.Fatalf("Decline: %v", err)
 	}
@@ -321,9 +321,24 @@ func (s RoutesSetup) checkDecline(t *testing.T) {
 			t.Fatalf("a replayed %s on a declined request = %v, want ErrNotFound", action, err)
 		}
 	}
+	// The username is free again, and the new request may well take the
+	// declined one's id in the same second. Nothing made for the declined
+	// request may act on it.
 	_, again := s.request(t, "joiner4")
-	if again.ID == r.ID && again.Requested.Equal(r.Requested) {
-		t.Fatal("a new request reused the declined request's key")
+	if again.Nonce == r.Nonce {
+		t.Fatal("a new request reused the declined request's nonce")
+	}
+	if page := stale.do(http.MethodGet, s.Pages.WaitingPath(), nil, nil); strings.Contains(page.body, "waiting for an owner") {
+		t.Error("the declined request's ticket opened the new request")
+	}
+	s.noMemberAccess(t, "declined request's ticket", stale)
+	for _, action := range []join.Action{join.Approve, join.Decline} {
+		if err := s.Requests.Decide(context.Background(), join.Decision{Key: join.Key{ID: again.ID, Nonce: r.Nonce}, Action: action}); !errors.Is(err, join.ErrNotFound) {
+			t.Fatalf("a %s with the declined request's nonce = %v, want ErrNotFound", action, err)
+		}
+	}
+	if got, err := s.Requests.Lookup(context.Background(), again.ID); err != nil || got.State != join.Pending || got.Nonce != again.Nonce {
+		t.Fatalf("a stale decision changed the new request: %+v, %v", got, err)
 	}
 	if err := s.Requests.Decline(context.Background(), again.Key()); err != nil {
 		t.Fatal(err)

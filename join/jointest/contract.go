@@ -71,7 +71,7 @@ func (c checker) account(name string, at time.Time) join.NewAccount {
 	if err != nil {
 		c.t.Fatal(err)
 	}
-	return join.NewAccount{Username: name, PasswordHash: hash, Message: "Hello, it's " + name, Via: "form", Requested: at}
+	return join.NewAccount{Username: name, PasswordHash: hash, Message: "Hello, it's " + name, Via: "form", Requested: at, Nonce: join.NewNonce()}
 }
 
 func (c checker) create(name string, at time.Time) join.Request {
@@ -118,6 +118,7 @@ func CheckStore(t *testing.T, setup StoreSetup) {
 	t.Run("approve", func(t *testing.T) { checkApprove(setup.open(t)) })
 	t.Run("remove", func(t *testing.T) { checkRemove(setup.open(t)) })
 	t.Run("expire", func(t *testing.T) { checkExpire(setup.open(t)) })
+	t.Run("a reused id needs its own nonce", func(t *testing.T) { checkReusedID(setup.open(t)) })
 	t.Run("approve and remove race", func(t *testing.T) { checkApproveRemoveRace(setup.open(t)) })
 	t.Run("approve and expire race", func(t *testing.T) { checkApproveExpireRace(setup.open(t)) })
 	t.Run("pending accounts cannot sign in", func(t *testing.T) { checkSignIn(setup.open(t)) })
@@ -134,7 +135,7 @@ func checkRoundTrip(c checker, existing int64) {
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	want := join.Request{ID: got.ID, Username: "joiner1", Message: account.Message, Via: "form", Requested: Start, State: join.Pending}
+	want := join.Request{ID: got.ID, Username: "joiner1", Message: account.Message, Via: "form", Requested: Start, Nonce: account.Nonce, State: join.Pending}
 	if got.ID <= 0 || got.ID == existing || got != want {
 		t.Fatalf("Create returned %+v, want %+v with a new positive ID", got, want)
 	}
@@ -142,7 +143,7 @@ func checkRoundTrip(c checker, existing int64) {
 		t.Fatalf("Lookup = %+v, want %+v", found, want)
 	}
 	member, ok := c.state(existing)
-	if !ok || member.State != join.Member || member.Username != Existing || member.Message != "" {
+	if !ok || member.State != join.Member || member.Username != Existing || member.Message != "" || member.Nonce != "" {
 		t.Fatalf("Lookup of the ordinary member = %+v, want State member and its username", member)
 	}
 	if _, ok := c.state(got.ID + 1000); ok {
@@ -282,9 +283,11 @@ func checkApprove(c checker, existing int64) {
 			t.Fatalf("Approve %s = %v, %v; want false", name, ok, err)
 		}
 	}
-	refuse("with another Requested", join.Key{ID: r.ID, Requested: Start.Add(time.Second)}, since)
-	refuse("of an unknown id", join.Key{ID: r.ID + 1000, Requested: Start}, since)
-	refuse("of the ordinary member", join.Key{ID: existing, Requested: Start}, since)
+	refuse("with another nonce", join.Key{ID: r.ID, Nonce: join.NewNonce()}, since)
+	refuse("with no nonce", join.Key{ID: r.ID}, since)
+	refuse("of an unknown id", join.Key{ID: r.ID + 1000, Nonce: r.Nonce}, since)
+	refuse("of the ordinary member", join.Key{ID: existing, Nonce: r.Nonce}, since)
+	refuse("of the ordinary member with no nonce", join.Key{ID: existing}, since)
 	refuse("of an expired request", r.Key(), Start)
 	if got, _ := c.state(r.ID); got.State != join.Pending {
 		t.Fatalf("a refused approval changed the request: %+v", got)
@@ -301,8 +304,8 @@ func (c checker) checkApproved(r join.Request, refuse func(string, join.Key, tim
 	t := c.t
 	ctx := context.Background()
 	got, ok := c.state(r.ID)
-	if !ok || got.State != join.Member || got.Username != "joiner1" || got.Message != "" {
-		t.Fatalf("after Approve, Lookup = %+v; want an ordinary member with the message cleared", got)
+	if !ok || got.State != join.Member || got.Username != "joiner1" || got.Message != "" || got.Nonce != "" {
+		t.Fatalf("after Approve, Lookup = %+v; want an ordinary member with the message and nonce cleared", got)
 	}
 	if c.setup.Privileged(t, c.store, r.ID) {
 		t.Fatal("an approved account must never be an owner or administrator")
@@ -324,9 +327,11 @@ func checkRemove(c checker, existing int64) {
 	ctx := context.Background()
 	r := c.create("joiner1", Start)
 	for name, key := range map[string]join.Key{
-		"with another Requested": {ID: r.ID, Requested: Start.Add(-time.Second)},
-		"of the ordinary member": {ID: existing, Requested: Start},
-		"of an unknown id":       {ID: r.ID + 1000, Requested: Start},
+		"with another nonce":                   {ID: r.ID, Nonce: join.NewNonce()},
+		"with no nonce":                        {ID: r.ID},
+		"of the ordinary member":               {ID: existing, Nonce: r.Nonce},
+		"of the ordinary member with no nonce": {ID: existing},
+		"of an unknown id":                     {ID: r.ID + 1000, Nonce: r.Nonce},
 	} {
 		if ok, err := c.store.Remove(ctx, key); err != nil || ok {
 			t.Fatalf("Remove %s = %v, %v; want false", name, ok, err)
@@ -473,5 +478,31 @@ func checkIdentity(c checker, _ int64) {
 	}
 	if _, ok := c.setup.IdentityOwner(t, c.store, identity); ok {
 		t.Fatal("declining must remove the identity link with the account")
+	}
+}
+
+// checkReusedID declines the newest request and makes another in the same
+// second. A store whose ids repeat, as SQLite's do, may give it the same id;
+// either way the first request's key must not act on the second.
+func checkReusedID(c checker, _ int64) {
+	t := c.t
+	ctx := context.Background()
+	first := c.create("joiner1", Start)
+	if ok, err := c.store.Remove(ctx, first.Key()); err != nil || !ok {
+		t.Fatalf("Remove = %v, %v", ok, err)
+	}
+	second := c.create("joiner2", Start)
+	if second.Nonce == first.Nonce {
+		t.Fatal("two requests share a nonce")
+	}
+	stale := join.Key{ID: second.ID, Nonce: first.Nonce}
+	if ok, err := c.store.Approve(ctx, stale, since); err != nil || ok {
+		t.Fatalf("Approve with the declined request's nonce = %v, %v; want false", ok, err)
+	}
+	if ok, err := c.store.Remove(ctx, stale); err != nil || ok {
+		t.Fatalf("Remove with the declined request's nonce = %v, %v; want false", ok, err)
+	}
+	if got, ok := c.state(second.ID); !ok || got.State != join.Pending || got.Nonce != second.Nonce {
+		t.Fatalf("a stale key changed the later request: %+v", got)
 	}
 }

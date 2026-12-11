@@ -51,14 +51,14 @@ type Decision struct {
 	Action Action
 }
 
-// maxRequestField is the longest FieldRequest value: two decimal numbers of
-// at most 19 digits and a dot.
-const maxRequestField = 39
+// maxRequestField is the longest FieldRequest value: a decimal id of at
+// most 19 digits, a dot and a nonce.
+const maxRequestField = 19 + 1 + NonceLength
 
-// ParseDecision reads the queue form: FieldRequest is "ID.REQUESTED", the
-// account id and the request's Unix second, and FieldDecision is approve or
+// ParseDecision reads the queue form: FieldRequest is "ID.NONCE", the
+// account id and the request's nonce, and FieldDecision is approve or
 // decline. Anything else returns ErrDecision. The id may name anything; the
-// Store acts only on a pending account whose Requested matches.
+// Store acts only on a pending account whose nonce matches.
 func ParseDecision(values url.Values) (Decision, error) {
 	if len(values[FieldRequest]) != 1 || len(values[FieldDecision]) != 1 {
 		return Decision{}, ErrDecision
@@ -78,16 +78,15 @@ func parseRequestField(raw string) (Key, error) {
 	if len(raw) > maxRequestField {
 		return Key{}, ErrDecision
 	}
-	idText, requestedText, ok := strings.Cut(raw, ".")
-	if !ok {
+	idText, nonce, ok := strings.Cut(raw, ".")
+	if !ok || !ValidNonce(nonce) {
 		return Key{}, ErrDecision
 	}
-	id, err1 := decimal(idText)
-	requested, err2 := decimal(requestedText)
-	if err1 != nil || err2 != nil || id <= 0 || requested <= 0 || requested > 1<<40 {
+	id, err := decimal(idText)
+	if err != nil || id <= 0 {
 		return Key{}, ErrDecision
 	}
-	return Key{ID: id, Requested: time.Unix(requested, 0).UTC()}, nil
+	return Key{ID: id, Nonce: nonce}, nil
 }
 
 // decimal parses a positive decimal number without sign or leading zeros.
@@ -100,7 +99,7 @@ func decimal(s string) (int64, error) {
 
 // RequestField returns the FieldRequest value for a key.
 func RequestField(k Key) string {
-	return strconv.FormatInt(k.ID, 10) + "." + strconv.FormatInt(k.Requested.Unix(), 10)
+	return strconv.FormatInt(k.ID, 10) + "." + k.Nonce
 }
 
 // Form is the request form. It works without JavaScript and posts to Action.

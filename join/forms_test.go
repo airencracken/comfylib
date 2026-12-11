@@ -17,10 +17,11 @@ import (
 	"github.com/airencracken/comfylib/ui"
 )
 
+const nonce = "0123456789abcdef0123456789abcdef"
+
 func TestParseDecision(t *testing.T) {
-	stamp := strconv.FormatInt(t0.Unix(), 10)
-	good := join.Decision{Key: join.Key{ID: 12, Requested: t0}, Action: join.Approve}
-	got, err := join.ParseDecision(url.Values{"request": {"12." + stamp}, "decision": {"approve"}})
+	good := join.Decision{Key: join.Key{ID: 12, Nonce: nonce}, Action: join.Approve}
+	got, err := join.ParseDecision(url.Values{"request": {"12." + nonce}, "decision": {"approve"}})
 	if err != nil || got != good {
 		t.Fatalf("ParseDecision = %+v, %v", got, err)
 	}
@@ -30,24 +31,29 @@ func TestParseDecision(t *testing.T) {
 	}
 	for name, values := range map[string]url.Values{
 		"empty":            {},
-		"no decision":      {"request": {"12." + stamp}},
+		"no decision":      {"request": {"12." + nonce}},
 		"no request":       {"decision": {"approve"}},
-		"two requests":     {"request": {"12." + stamp, "13." + stamp}, "decision": {"approve"}},
-		"two decisions":    {"request": {"12." + stamp}, "decision": {"decline", "approve"}},
-		"unknown decision": {"request": {"12." + stamp}, "decision": {"promote"}},
-		"capital decision": {"request": {"12." + stamp}, "decision": {"Approve"}},
+		"two requests":     {"request": {"12." + nonce, "13." + nonce}, "decision": {"approve"}},
+		"two decisions":    {"request": {"12." + nonce}, "decision": {"decline", "approve"}},
+		"unknown decision": {"request": {"12." + nonce}, "decision": {"promote"}},
+		"capital decision": {"request": {"12." + nonce}, "decision": {"Approve"}},
 		"no dot":           {"request": {"12"}, "decision": {"approve"}},
-		"two dots":         {"request": {"12." + stamp + ".1"}, "decision": {"approve"}},
-		"zero id":          {"request": {"0." + stamp}, "decision": {"approve"}},
-		"leading zero":     {"request": {"012." + stamp}, "decision": {"approve"}},
-		"negative":         {"request": {"-12." + stamp}, "decision": {"approve"}},
-		"plus":             {"request": {"+12." + stamp}, "decision": {"approve"}},
-		"spaces":           {"request": {" 12." + stamp}, "decision": {"approve"}},
-		"overflow":         {"request": {"99999999999999999999." + stamp}, "decision": {"approve"}},
-		"far future":       {"request": {"12.99999999999999"}, "decision": {"approve"}},
-		"arabic digits":    {"request": {"١٢." + stamp}, "decision": {"approve"}},
+		"no nonce":         {"request": {"12."}, "decision": {"approve"}},
+		"short nonce":      {"request": {"12." + nonce[1:]}, "decision": {"approve"}},
+		"long nonce":       {"request": {"12." + nonce + "0"}, "decision": {"approve"}},
+		"upper nonce":      {"request": {"12." + strings.ToUpper(nonce)}, "decision": {"approve"}},
+		"non-hex nonce":    {"request": {"12." + "g" + nonce[1:]}, "decision": {"approve"}},
+		"old time form":    {"request": {"12." + strconv.FormatInt(t0.Unix(), 10)}, "decision": {"approve"}},
+		"two dots":         {"request": {"12." + nonce + ".1"}, "decision": {"approve"}},
+		"zero id":          {"request": {"0." + nonce}, "decision": {"approve"}},
+		"leading zero":     {"request": {"012." + nonce}, "decision": {"approve"}},
+		"negative":         {"request": {"-12." + nonce}, "decision": {"approve"}},
+		"plus":             {"request": {"+12." + nonce}, "decision": {"approve"}},
+		"spaces":           {"request": {" 12." + nonce}, "decision": {"approve"}},
+		"overflow":         {"request": {"99999999999999999999." + nonce}, "decision": {"approve"}},
+		"arabic digits":    {"request": {"\u0661\u0662." + nonce}, "decision": {"approve"}},
 		"oversized":        {"request": {strings.Repeat("1", 5000)}, "decision": {"approve"}},
-		"hex":              {"request": {"0x1." + stamp}, "decision": {"approve"}},
+		"hex":              {"request": {"0x1." + nonce}, "decision": {"approve"}},
 	} {
 		if got, err := join.ParseDecision(values); !errors.Is(err, join.ErrDecision) {
 			t.Errorf("%s: ParseDecision = %+v, %v; want ErrDecision", name, got, err)
@@ -59,7 +65,7 @@ func TestParseDecision(t *testing.T) {
 func TestRequestFieldProperty(t *testing.T) {
 	rng := rand.New(rand.NewSource(3))
 	for range 2000 {
-		key := join.Key{ID: rng.Int63n(1<<62) + 1, Requested: time.Unix(rng.Int63n(1<<40)+1, 0).UTC()}
+		key := join.Key{ID: rng.Int63n(1<<62) + 1, Nonce: join.NewNonce()}
 		got, err := join.ParseDecision(url.Values{"request": {join.RequestField(key)}, "decision": {"approve"}})
 		if err != nil || got.Key != key {
 			t.Fatalf("%+v: %+v, %v", key, got, err)
@@ -68,7 +74,7 @@ func TestRequestFieldProperty(t *testing.T) {
 }
 
 func FuzzParseDecision(f *testing.F) {
-	for _, s := range []string{"1.1", "12.1772600767", "0.0", "-1.5", "1..2", "١.١", strings.Repeat("9", 40)} {
+	for _, s := range []string{"1." + nonce, "12." + nonce, "0.0", "-1.5", "1..2", "\u0661.\u0661", strings.Repeat("9", 40)} {
 		f.Add(s, "approve")
 	}
 	f.Fuzz(func(t *testing.T, request, decision string) {
@@ -76,7 +82,7 @@ func FuzzParseDecision(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if got.Key.ID <= 0 || got.Key.Requested.Unix() <= 0 || (got.Action != join.Approve && got.Action != join.Decline) {
+		if got.Key.ID <= 0 || !join.ValidNonce(got.Key.Nonce) || (got.Action != join.Approve && got.Action != join.Decline) {
 			t.Fatalf("accepted an impossible decision %+v", got)
 		}
 		if join.RequestField(got.Key) != request {
@@ -122,7 +128,7 @@ func TestFormEscapesAndPauses(t *testing.T) {
 }
 
 func TestQueueShowsLiveRequestsAsPlainText(t *testing.T) {
-	live := join.Request{ID: 7, Username: "\u202eevil", Message: "<script>alert(1)</script>\nsecond line", Via: "board", Requested: t0, State: join.Pending}
+	live := join.Request{ID: 7, Username: "\u202eevil", Message: "<script>alert(1)</script>\nsecond line", Via: "board", Requested: t0, Nonce: nonce, State: join.Pending}
 	old := join.Request{ID: 8, Username: "old", Via: "form", Requested: t0.Add(-join.Lifetime), State: join.Pending}
 	other := join.Request{ID: 9, Username: "other", Via: "custom-path", Requested: t0, State: join.Pending}
 	html := string(join.Queue{Requests: []join.Request{live, old, other}, Action: "/admin/requests", CSRFField: "csrf", CSRF: "tok",
@@ -136,7 +142,7 @@ func TestQueueShowsLiveRequestsAsPlainText(t *testing.T) {
 	if strings.Contains(html, ">old<") {
 		t.Error("an expired request is listed")
 	}
-	for _, want := range []string{`value="7.` + strconv.FormatInt(t0.Unix(), 10) + `"`, `name="decision" value="approve"`, `name="decision" value="decline"`,
+	for _, want := range []string{`value="7.` + nonce + `"`, `name="decision" value="approve"`, `name="decision" value="decline"`,
 		"Board &lt;join&gt; page", "custom-path", "Approved bob.", "paused", `name="csrf" value="tok"`, `dir="auto"`, `datetime="`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("the queue lacks %q", want)

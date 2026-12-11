@@ -33,11 +33,11 @@ type Account struct {
 }
 
 // Memory is a join.Store in memory over a users table, for tests and as a
-// reference for the contract. It is safe for concurrent use.
+// reference for the contract. It reuses the highest id after a delete, as
+// SQLite does, so tests meet id reuse. It is safe for concurrent use.
 type Memory struct {
 	mu       sync.Mutex
 	accounts []Account
-	nextID   int64
 }
 
 // NewMemory returns an empty Memory.
@@ -55,10 +55,10 @@ func (m *Memory) AddMember(username, password string, privileged bool) int64 {
 	hash, _ := Hash(password) // Hash never fails
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.nextID++
-	m.accounts = append(m.accounts, Account{ID: m.nextID, Username: username, PasswordHash: hash, Privileged: privileged,
-		Request: join.Request{ID: m.nextID, Username: username, State: join.Member}})
-	return m.nextID
+	id := m.maxID() + 1
+	m.accounts = append(m.accounts, Account{ID: id, Username: username, PasswordHash: hash, Privileged: privileged,
+		Request: join.Request{ID: id, Username: username, State: join.Member}})
+	return id
 }
 
 // Authenticate is the app's credential check: it refuses pending accounts
@@ -101,6 +101,17 @@ func (m *Memory) IdentityOwner(identity join.Identity) (int64, bool) {
 	return 0, false
 }
 
+// maxID is the highest id in use. Like an SQLite rowid without
+// AUTOINCREMENT, a new account takes the next one, so deleting the newest
+// account frees its id for the next.
+func (m *Memory) maxID() int64 {
+	var top int64
+	for _, a := range m.accounts {
+		top = max(top, a.ID)
+	}
+	return top
+}
+
 func (m *Memory) find(id int64) int {
 	return slices.IndexFunc(m.accounts, func(a Account) bool { return a.ID == id })
 }
@@ -129,9 +140,9 @@ func (m *Memory) Create(_ context.Context, account join.NewAccount, limit int) (
 	if !account.Identity.IsZero() && slices.ContainsFunc(m.accounts, func(a Account) bool { return a.Identity == account.Identity }) {
 		return join.Request{}, join.ErrTaken
 	}
-	m.nextID++
-	r := join.Request{ID: m.nextID, Username: account.Username, Message: account.Message, Via: account.Via,
-		Requested: account.Requested, State: join.Pending}
+	id := m.maxID() + 1
+	r := join.Request{ID: id, Username: account.Username, Message: account.Message, Via: account.Via,
+		Requested: account.Requested, Nonce: account.Nonce, State: join.Pending}
 	m.accounts = append(m.accounts, Account{ID: r.ID, Username: r.Username, PasswordHash: account.PasswordHash, Request: r, Identity: account.Identity})
 	return r, nil
 }
@@ -177,7 +188,7 @@ func (m *Memory) Count(_ context.Context, since time.Time) (int, error) {
 
 func (m *Memory) pending(key join.Key) int {
 	i := m.find(key.ID)
-	if i < 0 || m.accounts[i].Request.State != join.Pending || !m.accounts[i].Request.Requested.Equal(key.Requested) {
+	if i < 0 || m.accounts[i].Request.State != join.Pending || m.accounts[i].Request.Nonce != key.Nonce {
 		return -1
 	}
 	return i

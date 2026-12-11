@@ -24,6 +24,8 @@ const (
 	CSRFField = "comfy_join_csrf"
 )
 
+const NonceLength = 32
+
 const (
 	TicketLength = (ticketBytes*8 + 5) / 6
 )
@@ -48,9 +50,13 @@ func Clean(message string) (string, error)
 
 func IsProblem(err error) bool
 
+func NewNonce() string
+
 func OwnerMail(m Mail) (smtp.Message, error)
 
 func RequestField(k Key) string
+
+func ValidNonce(s string) bool
 
 func ValidVia(via string) bool
 
@@ -115,8 +121,8 @@ type Identity struct {
 func (i Identity) IsZero() bool
 
 type Key struct {
-	ID        int64
-	Requested time.Time
+	ID    int64
+	Nonce string
 }
 
 type Limiter interface {
@@ -165,6 +171,8 @@ type NewAccount struct {
 	Via          string
 
 	Requested time.Time
+
+	Nonce string
 
 	Identity Identity
 }
@@ -265,6 +273,8 @@ type Request struct {
 	Via string
 
 	Requested time.Time
+
+	Nonce string
 
 	State State
 }

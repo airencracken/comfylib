@@ -12,7 +12,7 @@ import (
 var (
 	ticketSecret = []byte(strings.Repeat("t", 32))
 	ticketNow    = time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
-	ticketKey    = Key{ID: 42, Requested: ticketNow.Add(-time.Hour)}
+	ticketKey    = Key{ID: 42, Nonce: "00112233445566778899aabbccddeeff"}
 )
 
 func TestTicketRoundTrip(t *testing.T) {
@@ -48,10 +48,11 @@ func TestTicketRefusesForgeries(t *testing.T) {
 		"standard base64":  {ticketSecret, strings.NewReplacer("-", "+", "_", "/").Replace(raw)},
 		"unicode":          {ticketSecret, "\u202e" + raw[3:]},
 		"forged by others": {ticketSecret, mintTicket(other, ticketKey, ticketNow.Add(time.Hour))},
-		"zero id":          {ticketSecret, mintTicket(ticketSecret, Key{ID: 0, Requested: ticketKey.Requested}, ticketNow.Add(time.Hour))},
-		"zero time":        {ticketSecret, mintTicket(ticketSecret, Key{ID: 1, Requested: time.Unix(0, 0)}, ticketNow.Add(time.Hour))},
+		"zero id":          {ticketSecret, mintTicket(ticketSecret, Key{ID: 0, Nonce: ticketKey.Nonce}, ticketNow.Add(time.Hour))},
+		"no nonce":         {ticketSecret, mintTicket(ticketSecret, Key{ID: 1}, ticketNow.Add(time.Hour))},
+		"upper nonce":      {ticketSecret, mintTicket(ticketSecret, Key{ID: 1, Nonce: strings.ToUpper(ticketKey.Nonce)}, ticketNow.Add(time.Hour))},
 		"far future":       {ticketSecret, mintTicket(ticketSecret, ticketKey, time.Unix(1<<41, 0))},
-		"negative id":      {ticketSecret, mintTicket(ticketSecret, Key{ID: -1, Requested: ticketKey.Requested}, ticketNow.Add(time.Hour))},
+		"negative id":      {ticketSecret, mintTicket(ticketSecret, Key{ID: -1, Nonce: ticketKey.Nonce}, ticketNow.Add(time.Hour))},
 	}
 	for name, tc := range cases {
 		if got, err := ParseTicket(tc.secret, tc.value, ticketNow); err == nil {

@@ -50,9 +50,9 @@ func TestSubmitMakesAPendingAccount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := join.Request{ID: r.ID, Username: "joiner", Message: "I'm Bob's sister", Via: "form", Requested: t0.Add(time.Second), State: join.Pending}
-	if r != want {
-		t.Fatalf("Submit = %+v, want %+v", r, want)
+	want := join.Request{ID: r.ID, Username: "joiner", Message: "I'm Bob's sister", Via: "form", Requested: t0.Add(time.Second), Nonce: r.Nonce, State: join.Pending}
+	if r != want || !join.ValidNonce(r.Nonce) {
+		t.Fatalf("Submit = %+v, want %+v with a nonce", r, want)
 	}
 	if len(f.notified) != 1 || f.notified[0] != r {
 		t.Fatalf("Notify got %+v", f.notified)
@@ -227,11 +227,12 @@ func TestDecisionsActOnlyOnTheRequestTheyName(t *testing.T) {
 	r := f.submit(t, "joiner")
 	for name, key := range map[string]join.Key{
 		"zero":                      {},
-		"no time":                   {ID: r.ID},
-		"negative id":               {ID: -r.ID, Requested: r.Requested},
-		"the member's id":           {ID: f.member, Requested: r.Requested},
-		"another time":              {ID: r.ID, Requested: r.Requested.Add(time.Second)},
-		"an id that does not exist": {ID: r.ID + 99, Requested: r.Requested},
+		"no nonce":                  {ID: r.ID},
+		"negative id":               {ID: -r.ID, Nonce: r.Nonce},
+		"the member's id":           {ID: f.member, Nonce: r.Nonce},
+		"another nonce":             {ID: r.ID, Nonce: join.NewNonce()},
+		"an upper-case nonce":       {ID: r.ID, Nonce: strings.ToUpper(r.Nonce)},
+		"an id that does not exist": {ID: r.ID + 99, Nonce: r.Nonce},
 	} {
 		for _, action := range []join.Action{join.Approve, join.Decline} {
 			if err := f.requests.Decide(ctx, join.Decision{Key: key, Action: action}); !errors.Is(err, join.ErrNotFound) {
@@ -245,8 +246,7 @@ func TestDecisionsActOnlyOnTheRequestTheyName(t *testing.T) {
 	if got, err := f.requests.Lookup(ctx, f.member); err != nil || got.State != join.Member {
 		t.Fatalf("decisions on the member's id changed it: %+v, %v", got, err)
 	}
-	// A key with sub-second precision still names the request.
-	if err := f.requests.Approve(ctx, join.Key{ID: r.ID, Requested: r.Requested.Add(400 * time.Millisecond)}); err != nil {
+	if err := f.requests.Approve(ctx, r.Key()); err != nil {
 		t.Fatalf("Approve: %v", err)
 	}
 	if err := f.requests.Approve(ctx, r.Key()); !errors.Is(err, join.ErrNotFound) {
@@ -318,5 +318,82 @@ func TestModeErrorsAreServerErrors(t *testing.T) {
 	}
 	if join.IsProblem(errors.New("x")) || !join.IsProblem(fmt.Errorf("wrapped: %w", join.ErrTaken)) {
 		t.Fatal("IsProblem")
+	}
+}
+
+func TestDecideDispatches(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	declined, approved := f.submit(t, "declined"), f.submit(t, "approved")
+	if err := f.requests.Decide(ctx, join.Decision{Key: declined.Key(), Action: join.Decline}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.requests.Lookup(ctx, declined.ID); !errors.Is(err, join.ErrNotFound) {
+		t.Fatalf("Decide(decline) must delete the account, got %v", err)
+	}
+	if err := f.requests.Decide(ctx, join.Decision{Key: approved.Key(), Action: join.Approve}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := f.requests.Lookup(ctx, approved.ID); err != nil || got.State != join.Member {
+		t.Fatalf("Decide(approve) must make a member, got %+v, %v", got, err)
+	}
+}
+
+// SQLite reuses the highest row id after a delete, and two requests can
+// arrive in one second. A decision or ticket for the first must never act on
+// the second.
+func TestStaleKeysNeverActOnAReusedID(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	first := f.submit(t, "first")
+	if err := f.requests.Decline(ctx, first.Key()); err != nil {
+		t.Fatal(err)
+	}
+	second := f.submit(t, "second")
+	if second.ID != first.ID || !second.Requested.Equal(first.Requested) {
+		t.Fatalf("the reference store should reuse the id in the same second: %+v then %+v", first, second)
+	}
+	for _, action := range []join.Action{join.Approve, join.Decline} {
+		if err := f.requests.Decide(ctx, join.Decision{Key: first.Key(), Action: action}); !errors.Is(err, join.ErrNotFound) {
+			t.Fatalf("a stale %s = %v, want ErrNotFound", action, err)
+		}
+	}
+	if err := f.requests.Withdraw(ctx, first.Key()); !errors.Is(err, join.ErrNotFound) {
+		t.Fatalf("a stale withdrawal = %v", err)
+	}
+	if got, err := f.requests.Lookup(ctx, second.ID); err != nil || got.State != join.Pending || got.Username != "second" {
+		t.Fatalf("a stale key changed the later request: %+v, %v", got, err)
+	}
+}
+
+// counting is a store that counts the decisions that reach it.
+type counting struct {
+	*jointest.Memory
+	calls atomic.Int32
+}
+
+func (c *counting) Approve(ctx context.Context, key join.Key, since time.Time) (bool, error) {
+	c.calls.Add(1)
+	return c.Memory.Approve(ctx, key, since)
+}
+
+func (c *counting) Remove(ctx context.Context, key join.Key) (bool, error) {
+	c.calls.Add(1)
+	return c.Memory.Remove(ctx, key)
+}
+
+func TestMalformedKeysNeverReachTheStore(t *testing.T) {
+	store := &counting{Memory: jointest.NewMemory()}
+	f := newFixture(t, func(c *join.Config) { c.Store = store })
+	r := f.submit(t, "joiner")
+	for _, key := range []join.Key{{}, {ID: r.ID}, {ID: r.ID, Nonce: "short"}, {ID: r.ID, Nonce: strings.ToUpper(r.Nonce)}, {ID: 0, Nonce: r.Nonce}} {
+		for _, action := range []join.Action{join.Approve, join.Decline} {
+			if err := f.requests.Decide(context.Background(), join.Decision{Key: key, Action: action}); !errors.Is(err, join.ErrNotFound) {
+				t.Fatalf("%s %+v = %v", action, key, err)
+			}
+		}
+	}
+	if n := store.calls.Load(); n != 0 {
+		t.Fatalf("%d malformed decisions reached the store", n)
 	}
 }

@@ -4,6 +4,8 @@ package join
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"strings"
 	"time"
@@ -107,12 +109,30 @@ type Identity struct {
 // IsZero reports whether no identity is set.
 func (i Identity) IsZero() bool { return i.Issuer == "" && i.Subject == "" }
 
-// Key names one request. Requested is part of the key, so a decision or a
-// waiting ticket made for one request can never act on a later account that
-// reused the same row id.
+// NonceLength is the length of a request's nonce: 128 random bits in
+// lowercase hexadecimal.
+const NonceLength = 32
+
+// Key names one request: the account's id and the request's random nonce.
+// Row ids can repeat, as SQLite reuses the highest id after a delete, and
+// so can request times within one second, so a decision or a waiting ticket
+// carries the nonce, and can never act on a later account that took the
+// same id.
 type Key struct {
-	ID        int64
-	Requested time.Time
+	ID    int64
+	Nonce string
+}
+
+// NewNonce returns a fresh request nonce.
+func NewNonce() string {
+	raw := make([]byte, NonceLength/2)
+	_, _ = rand.Read(raw) // crypto/rand.Read never fails
+	return hex.EncodeToString(raw)
+}
+
+// ValidNonce reports whether s has a nonce's shape.
+func ValidNonce(s string) bool {
+	return len(s) == NonceLength && strings.Trim(s, "0123456789abcdef") == ""
 }
 
 // Request is a pending account as a Store returns it.
@@ -129,12 +149,14 @@ type Request struct {
 	// Requested is when the request was made: UTC and whole seconds. It is
 	// zero for an account that is a Member.
 	Requested time.Time
+	// Nonce is the request's random nonce, empty for a Member.
+	Nonce string
 	// State is Pending, or Member once approved.
 	State State
 }
 
 // Key returns the request's key.
-func (r Request) Key() Key { return Key{ID: r.ID, Requested: r.Requested} }
+func (r Request) Key() Key { return Key{ID: r.ID, Nonce: r.Nonce} }
 
 // Expires returns the instant the request expires.
 func (r Request) Expires() time.Time { return r.Requested.Add(Lifetime) }
@@ -154,6 +176,9 @@ type NewAccount struct {
 	Via          string
 	// Requested is UTC and whole seconds.
 	Requested time.Time
+	// Nonce is the request's nonce, made by NewNonce. The store keeps it
+	// with the account until approval.
+	Nonce string
 	// Identity, when set, is linked to the account in the same transaction.
 	Identity Identity
 }
@@ -172,7 +197,8 @@ type Store interface {
 	// Concurrent creates can never pass the limit or share a username.
 	Create(ctx context.Context, account NewAccount, limit int) (Request, error)
 	// Lookup returns the account with the id: a pending one with every
-	// field, or an ordinary one with ID, Username and State Member. It
+	// field, including its nonce, or an ordinary one with ID, Username and
+	// State Member and no nonce. It
 	// returns ErrNotFound when no account has the id.
 	Lookup(ctx context.Context, id int64) (Request, error)
 	// List returns the pending requests requested after since, oldest
@@ -181,14 +207,15 @@ type Store interface {
 	// Count counts the pending requests requested after since.
 	Count(ctx context.Context, since time.Time) (int, error)
 	// Approve makes the pending account with the key an ordinary member, in
-	// one statement, only while it is pending, its Requested equals
-	// key.Requested and is after since. It clears the message. It never
-	// grants an owner or administrator role. It reports whether it changed
-	// a row.
+	// one statement, only while it is pending, its nonce equals key.Nonce
+	// and its Requested is after since. It clears the message and the
+	// nonce. It never grants an owner or administrator role. It reports
+	// whether it changed a row.
 	Approve(ctx context.Context, key Key, since time.Time) (bool, error)
 	// Remove deletes the account with the key only while it is pending and
-	// its Requested equals key.Requested, so it can never delete an ordinary
-	// member. It reports whether it deleted a row.
+	// its nonce equals key.Nonce, so it can never delete an ordinary member
+	// or a later account that took the same id. It reports whether it
+	// deleted a row.
 	Remove(ctx context.Context, key Key) (bool, error)
 	// Expire deletes every pending account whose Requested is not after
 	// before, and reports how many.

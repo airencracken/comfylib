@@ -1,0 +1,38 @@
+package sharelinktest // import "github.com/airencracken/comfylib/sharelink/sharelinktest"
+
+const (
+	MemberA int64 = 1
+	MemberB int64 = 2
+)
+
+const Scheme sharelink.Scheme = "chk"
+
+var Start = time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
+
+func CheckStore(t *testing.T, setup StoreSetup)
+
+type Memory struct {
+	// contains filtered or unexported fields
+}
+
+func NewMemory() *Memory
+
+func (m *Memory) Create(_ context.Context, link sharelink.Link, limits sharelink.Limits) (sharelink.Link, error)
+
+func (m *Memory) List(_ context.Context, f sharelink.Filter) ([]sharelink.Link, error)
+
+func (m *Memory) Lookup(_ context.Context, key sharelink.Key) (sharelink.Link, error)
+
+func (m *Memory) Revoke(_ context.Context, id, member int64, at time.Time) (bool, error)
+
+func (m *Memory) RevokeAny(_ context.Context, id int64, at time.Time) (bool, error)
+
+func (m *Memory) RevokeMember(_ context.Context, member int64, at time.Time) (int, error)
+
+type StoreSetup struct {
+	Open func(t *testing.T) sharelink.Store
+
+	Items [3]sharelink.Item
+
+	Include []string
+}

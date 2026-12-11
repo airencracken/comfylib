@@ -1,0 +1,207 @@
+package sharelink // import "github.com/airencracken/comfylib/sharelink"
+
+const (
+	DefaultLifetimeDays = 7
+	MaxLifetimeDays     = 365
+)
+
+const (
+	MaxNote = 500
+
+	MaxInclude = 32
+
+	MaxIncludeValue = 64
+)
+
+var (
+	ErrNotFound = errors.New("sharelink: no such link")
+
+	ErrItemLimit = errors.New("sharelink: this item already has as many working links as it may")
+
+	ErrMemberLimit = errors.New("sharelink: you already have as many working links as you may")
+)
+
+var (
+	ErrUnavailable = errors.New("sharelink: this link has expired or is no longer available")
+
+	ErrDisabled = errors.New("sharelink: sharing by link is turned off on this site")
+
+	ErrItem = errors.New("sharelink: malformed item reference")
+
+	ErrNote = fmt.Errorf("sharelink: keep the note to %d characters", MaxNote)
+
+	ErrInclude = errors.New("sharelink: malformed choice of what to include")
+
+	ErrConfig = errors.New("sharelink: incomplete configuration")
+)
+
+var ErrLifetime = errors.New("choose how long the link works: 1 day, 1 week, 1 month, 3 months or 1 year")
+
+var ErrScheme = errors.New("sharelink: a scheme is 2 to 8 lowercase letters or digits, starting with a letter")
+
+var ErrToken = errors.New("sharelink: not a share link token")
+
+func ValidItem(item Item) bool
+
+type Actor struct {
+	Member int64
+	Owner  bool
+}
+
+type Config struct {
+	Scheme Scheme
+
+	Store Store
+
+	Enabled func(ctx context.Context) (bool, error)
+
+	Available func(ctx context.Context, link Link) (bool, error)
+
+	Limits func(item Item) Limits
+
+	Now func() time.Time
+}
+
+type Created struct {
+	Link  Link
+	Token string
+}
+
+type Filter struct {
+	Member int64
+
+	Item Item
+
+	WorkingAt time.Time
+
+	Limit int
+}
+
+type Item struct {
+	Kind string
+
+	ID string
+}
+
+type Key struct {
+	Prefix string
+
+	Digest string
+}
+
+type Lifetime struct {
+	Days int
+
+	Label string
+}
+
+func DefaultLifetime() Lifetime
+
+func Lifetimes() []Lifetime
+
+func ParseLifetime(raw string) (Lifetime, error)
+
+func (l Lifetime) Duration() time.Duration
+
+func (l Lifetime) ExpiresAt(now time.Time) time.Time
+
+type Limits struct {
+	PerItem int
+
+	PerMember int
+}
+
+func DefaultLimits() Limits
+
+type Link struct {
+	ID int64
+
+	Item Item
+
+	Member int64
+
+	Key
+
+	Note string
+
+	Include []string
+
+	Created, Expires time.Time
+
+	Revoked time.Time
+}
+
+func (l Link) Active(now time.Time) bool
+
+func (l Link) Status(now time.Time) Status
+
+type Links struct {
+	// contains filtered or unexported fields
+}
+
+func New(cfg Config) (*Links, error)
+
+func (l *Links) Create(ctx context.Context, req Request) (Created, error)
+
+func (l *Links) Enabled(ctx context.Context) (bool, error)
+
+func (l *Links) List(ctx context.Context, actor Actor, filter Filter) ([]Link, error)
+
+func (l *Links) Resolve(ctx context.Context, presented string) (Link, error)
+
+func (l *Links) Revoke(ctx context.Context, actor Actor, id int64) error
+
+func (l *Links) RevokeMember(ctx context.Context, member int64) (int, error)
+
+func (l *Links) RevokeOnItem(ctx context.Context, item Item, id int64) error
+
+func (l *Links) Scheme() Scheme
+
+type Request struct {
+	Member   int64
+	Item     Item
+	Lifetime Lifetime
+
+	Note string
+
+	Include []string
+}
+
+type Scheme string
+
+func MustScheme(name string) Scheme
+
+func NewScheme(name string) (Scheme, error)
+
+func (s Scheme) New() Token
+
+func (s Scheme) Parse(presented string) (Key, error)
+
+func (s Scheme) TokenLength() int
+
+type Status string
+
+const (
+	Working Status = "working"
+	Expired Status = "expired"
+	Revoked Status = "revoked"
+)
+
+type Store interface {
+	Create(ctx context.Context, link Link, limits Limits) (Link, error)
+
+	Lookup(ctx context.Context, key Key) (Link, error)
+
+	List(ctx context.Context, filter Filter) ([]Link, error)
+
+	Revoke(ctx context.Context, id, member int64, at time.Time) (bool, error)
+
+	RevokeAny(ctx context.Context, id int64, at time.Time) (bool, error)
+
+	RevokeMember(ctx context.Context, member int64, at time.Time) (int, error)
+}
+
+type Token struct {
+	Full string
+	Key
+}

@@ -1,0 +1,282 @@
+[
+  {
+    "name": "sharelink links stop working at the instant they expire",
+    "file": "sharelink/link.go",
+    "before": "case !now.Before(l.Expires):",
+    "after": "case now.After(l.Expires):",
+    "package": "./sharelink",
+    "run": "^TestLinkStatus$"
+  },
+  {
+    "name": "sharelink resolve compares the stored digest",
+    "file": "sharelink/links.go",
+    "before": "if !token.Equal(link.Digest, key.Digest) || !link.Active(l.cfg.Now()) {",
+    "after": "if !token.Equal(link.Digest, link.Digest) || !link.Active(l.cfg.Now()) {",
+    "package": "./sharelink",
+    "run": "^TestResolveComparesDigests$"
+  },
+  {
+    "name": "sharelink resolve honours the owner switch",
+    "file": "sharelink/links.go",
+    "before": "\tif !enabled {\n\t\treturn Link{}, ErrUnavailable\n\t}",
+    "after": "\tif !enabled && enabled {\n\t\treturn Link{}, ErrUnavailable\n\t}",
+    "package": "./sharelink",
+    "run": "^TestOwnerSwitch$"
+  },
+  {
+    "name": "sharelink create honours the owner switch",
+    "file": "sharelink/links.go",
+    "before": "return Created{}, ErrDisabled",
+    "after": "return Created{}, nil",
+    "package": "./sharelink",
+    "run": "^TestOwnerSwitch$"
+  },
+  {
+    "name": "sharelink resolve asks whether the item and creator are still available",
+    "file": "sharelink/links.go",
+    "before": "\tif !available {\n\t\treturn Link{}, ErrUnavailable",
+    "after": "\tif !available && available {\n\t\treturn Link{}, ErrUnavailable",
+    "package": "./sharelink",
+    "run": "^TestResolveGivesOneAnswerForEveryFailure$"
+  },
+  {
+    "name": "sharelink an unknown digest reads as unavailable",
+    "file": "sharelink/links.go",
+    "before": "if errors.Is(err, ErrNotFound) {\n\t\treturn Link{}, ErrUnavailable",
+    "after": "if false {\n\t\treturn Link{}, ErrUnavailable",
+    "package": "./sharelink",
+    "run": "^TestResolveGivesOneAnswerForEveryFailure$"
+  },
+  {
+    "name": "sharelink members revoke only their own links",
+    "file": "sharelink/links.go",
+    "before": "\tcase actor.Owner:\n",
+    "after": "\tcase actor.Owner || actor.Member > 0:\n",
+    "package": "./sharelink",
+    "run": "^TestMembersManageOnlyTheirOwnLinks$"
+  },
+  {
+    "name": "sharelink members list only their own links",
+    "file": "sharelink/links.go",
+    "before": "\t\tfilter.Member = actor.Member\n",
+    "after": "",
+    "package": "./sharelink",
+    "run": "^TestMembersManageOnlyTheirOwnLinks$"
+  },
+  {
+    "name": "sharelink revoking through an item checks the link shows it",
+    "file": "sharelink/links.go",
+    "before": "\t\tif link.ID == id {\n\t\t\treturn l.Revoke(ctx, Actor{Owner: true}, id)",
+    "after": "\t\tif link.ID != 0 {\n\t\t\treturn l.Revoke(ctx, Actor{Owner: true}, id)",
+    "package": "./sharelink",
+    "run": "^TestRevokeOnItem$"
+  },
+  {
+    "name": "sharelink create accepts only the fixed lifetimes",
+    "file": "sharelink/links.go",
+    "before": "if !req.Lifetime.valid() {",
+    "after": "if req.Lifetime.Days == 0 {",
+    "package": "./sharelink",
+    "run": "^TestCreateValidatesTheRequest$"
+  },
+  {
+    "name": "sharelink create caps the note",
+    "file": "sharelink/links.go",
+    "before": "note, err := plaintext.Note(req.Note, MaxNote)",
+    "after": "note, err := plaintext.Note(req.Note, 2*MaxNote)",
+    "package": "./sharelink",
+    "run": "^TestCreateValidatesTheRequest$"
+  },
+  {
+    "name": "sharelink include values may not repeat",
+    "file": "sharelink/links.go",
+    "before": "|| !only(v, includeChars) || seen[v] {",
+    "after": "|| !only(v, includeChars) {",
+    "package": "./sharelink",
+    "run": "^TestCreateValidatesTheRequest$"
+  },
+  {
+    "name": "sharelink item kinds are lowercase",
+    "file": "sharelink/links.go",
+    "before": "kindChars    = \"abcdefghijklmnopqrstuvwxyz0123456789-\"",
+    "after": "kindChars    = \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-\"",
+    "package": "./sharelink",
+    "run": "^TestCreateValidatesTheRequest$"
+  },
+  {
+    "name": "sharelink schemes start with a letter",
+    "file": "sharelink/token.go",
+    "before": "name[0] < 'a' || name[0] > 'z'",
+    "after": "name[0] > 'z'",
+    "package": "./sharelink",
+    "run": "^TestNewScheme$"
+  },
+  {
+    "name": "sharelink lifetimes refuse leading zeros",
+    "file": "sharelink/lifetime.go",
+    "before": "raw[0] == '0' || ",
+    "after": "",
+    "package": "./sharelink",
+    "run": "^TestParseLifetime$"
+  },
+  {
+    "name": "sharelink expiry is whole seconds",
+    "file": "sharelink/lifetime.go",
+    "before": "return now.UTC().Truncate(time.Second).Add(l.Duration())",
+    "after": "return now.UTC().Add(l.Duration())",
+    "package": "./sharelink",
+    "run": "^TestExpiresAtBoundaries$"
+  },
+  {
+    "name": "sharelink outbound actions are public web addresses",
+    "file": "sharelink/card.go",
+    "before": "\t\tu, err := publicweb.String(raw)\n\t\treturn u, err == nil",
+    "after": "\t\tu, err := publicweb.String(raw)\n\t\treturn raw, err == nil || u == \"\"",
+    "package": "./sharelink",
+    "run": "^TestCardURLs$"
+  },
+  {
+    "name": "sharelink outbound actions send no referrer or opener",
+    "file": "sharelink/card.go",
+    "before": "{{if .External}} rel=\"noopener noreferrer\"{{end}}",
+    "after": "",
+    "package": "./sharelink",
+    "run": "^TestCardURLs$"
+  },
+  {
+    "name": "sharelink card titles drop bidi overrides",
+    "file": "sharelink/card.go",
+    "before": "Title:   plaintext.Line(c.Title, MaxTitle),",
+    "after": "Title:   c.Title,",
+    "package": "./sharelink",
+    "run": "^TestCardEscapesAdversarialText$"
+  },
+  {
+    "name": "sharelink long summaries end with an ellipsis",
+    "file": "sharelink/card.go",
+    "before": "clean = strings.TrimSpace(plaintext.Line(clean, left-1)) + \"…\"",
+    "after": "clean = plaintext.Line(clean, left)",
+    "package": "./sharelink",
+    "run": "^TestCardCapsLongFields$"
+  },
+  {
+    "name": "sharelink the app's body reaches the card",
+    "file": "sharelink/card.go",
+    "before": "\t\tBody:    c.Body,\n",
+    "after": "",
+    "package": "./sharelink",
+    "run": "^TestFullBodyAndWidenedPolicyOnlyWhereGiven$"
+  },
+  {
+    "name": "sharelink public pages refuse a Referer",
+    "file": "sharelink/public.go",
+    "before": "\th.Set(\"Referrer-Policy\", \"no-referrer\")\n",
+    "after": "",
+    "package": "./sharelink",
+    "run": "^TestPublicRouteKeepsTheContract$"
+  },
+  {
+    "name": "sharelink public pages are not indexed",
+    "file": "sharelink/public.go",
+    "before": "\th.Set(\"X-Robots-Tag\", \"noindex, nofollow\")\n",
+    "after": "",
+    "package": "./sharelink",
+    "run": "^TestPublicRouteKeepsTheContract$"
+  },
+  {
+    "name": "sharelink HEAD gets no body",
+    "file": "sharelink/public.go",
+    "before": "if r.Method != http.MethodHead {",
+    "after": "if true {",
+    "package": "./sharelink",
+    "run": "^TestPublicPageShowsTheCard$"
+  },
+  {
+    "name": "sharelink the public route refuses POST",
+    "file": "sharelink/public.go",
+    "before": "if r.Method != http.MethodGet && r.Method != http.MethodHead {",
+    "after": "if r.Method == http.MethodPut {",
+    "package": "./sharelink",
+    "run": "^TestPublicPageShowsTheCard$"
+  },
+  {
+    "name": "sharelink the card's note and expiry come from the link",
+    "file": "sharelink/public.go",
+    "before": "\tcard.Note, card.Expires = link.Note, link.Expires\n",
+    "after": "",
+    "package": "./sharelink",
+    "run": "^TestPublicPageShowsTheCard$"
+  },
+  {
+    "name": "sharelink cards may not widen script or default sources",
+    "file": "sharelink/public.go",
+    "before": "if !widenable[a.Directive] {",
+    "after": "if a.Directive == \"default-src\" {",
+    "package": "./sharelink",
+    "run": "^TestPolicyRefusesScriptAndUnsafeSources$"
+  },
+  {
+    "name": "sharelink the copy panel accepts only web links",
+    "file": "sharelink/manage.go",
+    "before": "(u.Scheme != \"https\" && u.Scheme != \"http\")",
+    "after": "false",
+    "package": "./sharelink",
+    "run": "^TestCopyPanel$"
+  },
+  {
+    "name": "sharelink only working links get a revoke button",
+    "file": "sharelink/manage.go",
+    "before": "\tcase Expired:\n\t\tv.StatusLabel, v.When, v.WhenISO = \"Expired\", times.Stamp(r.Link.Expires), displaytime.ISO(r.Link.Expires)\n",
+    "after": "\tcase Expired:\n\t\tv.StatusLabel, v.When, v.WhenISO = \"Expired\", times.Stamp(r.Link.Expires), displaytime.ISO(r.Link.Expires)\n\t\tv.RevokeURL = r.RevokeURL\n",
+    "package": "./sharelink",
+    "run": "^TestListMarkup$"
+  },
+  {
+    "name": "sharelinktest the public check compares failure pages",
+    "file": "sharelink/sharelinktest/http.go",
+    "before": "if a.body != first.body ||",
+    "after": "if false && a.body != first.body ||",
+    "package": "./sharelink",
+    "run": "^TestCheckPublicCatchesBadRoutes$"
+  },
+  {
+    "name": "sharelinktest the public check reads the cache header",
+    "file": "sharelink/sharelinktest/http.go",
+    "before": "\t\"Cache-Control\":          \"no-store\",\n",
+    "after": "",
+    "package": "./sharelink",
+    "run": "^TestCheckPublicCatchesBadRoutes$"
+  },
+  {
+    "name": "sharelinktest the store check counts concurrent creates",
+    "file": "sharelink/sharelinktest/contract.go",
+    "before": "if made.Load() != 5 || refused.Load() != 35 {",
+    "after": "if made.Load() > 40 {",
+    "package": "./sharelink/sharelinktest",
+    "run": "^TestCheckStoreCatchesBrokenStores$"
+  },
+  {
+    "name": "sharelinktest the store check requires a second revoke to keep the first time",
+    "file": "sharelink/sharelinktest/contract.go",
+    "before": "if got, err := s.Lookup(ctx, a.Key); err != nil || !got.Revoked.Equal(first) {",
+    "after": "if got, err := s.Lookup(ctx, a.Key); err != nil || got.Revoked.IsZero() {",
+    "package": "./sharelink/sharelinktest",
+    "run": "^TestCheckStoreCatchesBrokenStores$"
+  },
+  {
+    "name": "sharelinktest memory enforces the per-item limit",
+    "file": "sharelink/sharelinktest/memory.go",
+    "before": "if perItem >= limits.PerItem {",
+    "after": "if perItem > limits.PerItem {",
+    "package": "./sharelink/sharelinktest",
+    "run": "^TestMemoryKeepsTheContract$"
+  },
+  {
+    "name": "sharelinktest memory keeps the first revocation",
+    "file": "sharelink/sharelinktest/memory.go",
+    "before": "\t\tif l.Revoked.IsZero() {\n\t\t\tl.Revoked = at.UTC()\n\t\t}\n\t\treturn true",
+    "after": "\t\tl.Revoked = at.UTC()\n\t\treturn true",
+    "package": "./sharelink/sharelinktest",
+    "run": "^TestMemoryKeepsTheContract$"
+  }
+]

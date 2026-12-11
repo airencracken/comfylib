@@ -17,9 +17,11 @@ comfylib owns what is the same in every app:
 - the public route's headers, its neutral "This link has expired or is no
   longer available" page, and the visitor's card;
 - the management pieces members and the owner see: the create form, the
-  "copy this link now" panel, the list of links with revoke buttons, and the
-  owner's on and off switch;
-- `sharelinktest`, contract checks for the app's storage and public route.
+  "copy this link now" panel, the list of links with revoke buttons, a
+  member's "Revoke all my links" control and own links page, and the owner's
+  on and off switch;
+- `sharelinktest`, contract checks for the app's storage, its public route
+  and its revoke-all route.
 
 The app owns its data. It keeps links in its own database through a small
 `Store`, stores the owner's switch with its other settings, says whether an
@@ -165,7 +167,9 @@ func TestShareLinkStore(t *testing.T) {
 They prove faithful round trips keyed by digest, limits that hold under 40
 concurrent creates, expiry exactly at `Expires`, that a member cannot revoke
 another member's link, that a second revoke keeps the first time, and that
-revoking a member's links leaves everyone else's alone.
+revoking a member's links leaves everyone else's alone, counts only links
+that were working, and counts exactly while the member makes new links at
+the same moment.
 
 ### 2. Connect the package
 
@@ -309,7 +313,94 @@ A member revoking another member's link gets `ErrNotFound`, the same as an
 unknown id. Revoked links stay listed so the member can see what was shared and
 when it stopped.
 
-### 6. The owner's switch
+### 6. A member's own links page and "Revoke all my links"
+
+Every app gives members one page of their own links, with one way to stop
+all of them at once, for example after they think someone else used their
+account. comfylib provides each piece:
+
+| Piece | What it does |
+| --- | --- |
+| `Links.WorkingMine(ctx, actor)` | How many working links the member has, all of them, not only those a limited `List` shows. |
+| `Links.RevokeAllMine(ctx, actor)` | Revokes every working link `actor.Member` made and reports how many. The owner flag does not widen it. It works while the owner's switch is off. An actor with no member gets `ErrNotFound`. |
+| `ParseRevokeAll(form)` | `ErrNotConfirmed` unless the confirmation box (`FieldConfirm`, value `1`) was ticked. It reads no other field. |
+| `RevokedNotice(n)` | "Revoked 3 links. Anyone holding one of them will see that it is no longer available.", or "You had no working links, so nothing changed." |
+| `RevokeAll{...}.HTML()` | The control: a heading, how many working links there are, the consequence ("Anyone holding one of your links will see that it is no longer available."), and a **Revoke all my links…** disclosure holding the form with its CSRF field and a required confirmation box. With no working links and no notice it renders nothing. `Notice` is announced with `role="status"`, `Error` with `role="alert"` and reopens the disclosure. |
+| `MemberLinks{...}.HTML()` | The page body: a notice while sharing is off ("you can still revoke them"), the control, then the member's `List`. The app adds the page heading. |
+
+The confirmation works without JavaScript: the disclosure is a native
+`<details>`, the browser will not submit the form until the box is ticked,
+and the handler checks the box again in case a browser does not. No script
+is involved, so the page needs no CSP change.
+
+The page handler, with the member from the session:
+
+```go
+actor := sharelink.Actor{Member: member.ID} // never Owner here, never from the form
+mine, err := links.List(ctx, actor, sharelink.Filter{Limit: 100})
+working, err := links.WorkingMine(ctx, actor)
+enabled, err := links.Enabled(ctx)
+body := sharelink.MemberLinks{
+	Enabled: enabled,
+	RevokeAll: sharelink.RevokeAll{
+		Action: "/shared/links/revoke-all", CSRFField: "csrf", CSRF: csrfToken,
+		Working: working, Notice: flash, // RevokedNotice(n) from the redirect
+	},
+	List: sharelink.List{Rows: rows(mine), CSRFField: "csrf", CSRF: csrfToken,
+		Times: times, Empty: "You have not shared anything by link yet."},
+}.HTML()
+```
+
+The revoke-all handler, after the app's CSRF check, which refuses a missing or
+wrong token with 403 before anything else:
+
+```go
+if err := sharelink.ParseRevokeAll(r.PostForm); err != nil {
+	// Show the page again with RevokeAll.Error set to err.Error(), or
+	// redirect back with that message as a flash.
+	return
+}
+n, err := links.RevokeAllMine(ctx, sharelink.Actor{Member: member.ID})
+if err != nil {
+	// log and answer 500
+}
+flash(w, sharelink.RevokedNotice(n))
+http.Redirect(w, r, "/shared/links", http.StatusSeeOther)
+```
+
+Whose links to revoke comes only from the session: fields such as `member`
+or `owner` in the form are ignored. The owner stops another member's links
+through `Revoke`, `RevokeOnItem` or `RevokeMember` on the owner's pages.
+
+Check the route from the app's tests, against its real handler and store:
+
+```go
+sharelinktest.CheckRevokeAll(t, sharelinktest.RevokeAllSetup{
+	Store: store, // with ordinary members 1 and 2
+	Items: [3]sharelink.Item{{Kind: "story", ID: "1"}, {Kind: "story", ID: "2"}, {Kind: "story", ID: "3"}},
+	Post: func(t *testing.T, member int64, form url.Values, csrf bool) int {
+		if csrf {
+			form.Set("csrf", csrfFor(member))
+		}
+		return postAs(t, member, "/shared/links/revoke-all", form).Code
+	},
+	Disable: func(t *testing.T) { setOutsideSharing(t, false) },
+})
+```
+
+It proves that a post without CSRF is refused and changes nothing; that one
+without the ticked box changes nothing; that a confirmed post revokes only
+the signed-in member's working links even when the form names another member
+or claims to be the owner; that already revoked links keep their time and
+expired ones stay unrevoked; that posting twice is harmless; and, with
+`Disable`, that it works while sharing is off.
+
+**Concurrency.** A link the member makes while revoke-all runs is either
+revoked and counted, or made just after and left working; the count is
+never off. That is the store's promise for `RevokeMember`, a single `UPDATE`
+in SQL, and `CheckStore` races it against creates to prove it.
+
+### 7. The owner's switch
 
 Any member may make links by default. The owner can turn outside sharing off
 for the whole instance; existing links then stop working until it is turned
@@ -318,7 +409,7 @@ meanwhile. The app stores the setting, for Tidings a column in
 `instance_options`, and gives it to `Config.Enabled`. `sharelink.Switch`
 renders the control and `sharelink.ParseSwitch` reads it.
 
-### 7. Suspension
+### 8. Suspension
 
 `Available` already stops a suspended member's links from resolving; they work
 again if the member is reinstated. To end them for good, call
@@ -342,7 +433,7 @@ END;
 | `List(ctx, filter)` | Newest first by `Created`, then `ID`. `Member`, `Item` and `WorkingAt` narrow it; `Limit` caps it. |
 | `Revoke(ctx, id, member, at)` | Only the member's own link. Keeps an earlier `Revoked`. Reports whether such a link exists. |
 | `RevokeAny(ctx, id, at)` | The same for any member's link. |
-| `RevokeMember(ctx, member, at)` | Revokes the member's working links and reports how many. |
+| `RevokeMember(ctx, member, at)` | Revokes the member's working links and reports how many, in one statement or transaction: links already revoked keep their time, expired links are untouched, and neither is counted. A link created concurrently is either revoked and counted or left working. |
 
 A link is working while it is not revoked and the time is before `Expires`;
 at `Expires` it has expired. `Links.RevokeOnItem` revokes a link only if it
@@ -409,3 +500,54 @@ field is `days` where sharelink's is `lifetime`: a form left open from before
 the upgrade posts `days`, which `ParseForm` ignores, so that one link gets the
 default week. `sharelinktest.CheckStore` runs against Imvault's store with
 `Items` set to three real albums and `Include: []string{"download"}`.
+
+### Imvault: a "Your share links" page
+
+Imvault has per-album panels and the owner's `/admin/share-links`, but no page
+listing a member's own links across albums. To add one:
+
+1. Routes, next to the album link routes in `internal/web/server.go`:
+   `GET /share-links` and `POST /share-links/revoke-all` behind `requireUser`,
+   and `POST /share-links/{id}/revoke` for single revokes from this page,
+   which calls `Links.Revoke(ctx, sharelink.Actor{Member: user.ID}, id)` so a
+   member can revoke only their own.
+2. The page handler: `List(ctx, Actor{Member: user.ID}, Filter{Limit: 200})`,
+   `WorkingMine`, `Enabled`; rows from `store.AlbumLinkContextFor` as on the
+   admin page, but with `Row.Member` left blank and `ItemURL` set to
+   `"/a/"+album.Slug+"#share-links"`; render `sharelink.MemberLinks` with
+   `CSRFField: "csrf_token"` and `Notice` from the flash, under an
+   `<h1>Your share links</h1>`. An album the member no longer administers
+   still lists, titled "A removed album" as on the admin page.
+3. The revoke-all handler: `ParseRevokeAll`, `RevokeAllMine`,
+   `s.log.Info("album share links revoked", "actor", user.ID, "count", n)`,
+   then `s.redirectFlash(w, r, "/share-links", flashNotice, sharelink.RevokedNotice(n))`.
+   An unconfirmed post redirects back with `flashError` and the
+   `ErrNotConfirmed` message.
+4. Link the page from the account menu and from each album's share panel
+   ("All your share links").
+5. Tests: `sharelinktest.CheckRevokeAll` with Imvault's store, three real
+   albums and its session and `csrf_token` helpers; route existence for the
+   three routes; the page in its empty and non-empty states.
+
+### Tidings: replacing its own revoke-all
+
+Tidings 0.21.0 has `/shared/links` and `POST /shared/links/revoke-all`, which
+calls `RevokeMember` with no confirmation and redirects with
+`notice=links-revoked`. To move to the shared pieces:
+
+1. In `revokeAllShareLinks`, after the CSRF middleware: `ParseRevokeAll`
+   (unconfirmed: redirect to `/shared/links?notice=links-confirm`, a new
+   notice key with `ErrNotConfirmed`'s message), then `RevokeAllMine` with
+   `Actor{Member: current(r).User.ID}` instead of `RevokeMember`.
+2. The notice: keep the key-based flash, but carry the count, for example
+   `?notice=links-revoked&n=3` read with `strconv.Atoi` and shown only when
+   it is between 0 and `DefaultLimits().PerMember`, through
+   `sharelink.RevokedNotice(n)`. The count only words the notice; a forged
+   query string can change nothing.
+3. In `shareLinksPage`, call `WorkingMine` and render `sharelink.MemberLinks`
+   in place of the hand-written list section, the off notice and the
+   `#revoke-all` section in `templates/share-links.html`. Keep Tidings' own
+   sentence about passwords below it if wanted.
+4. Tests: replace the body of `TestRevokeAllMyShareLinks` with
+   `sharelinktest.CheckRevokeAll`, keeping its 403 check on a forged CSRF
+   token, and assert the page's empty state shows no revoke-all control.

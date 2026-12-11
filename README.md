@@ -45,8 +45,8 @@ Build with Go 1.26.12 or later on 1.26, or Go 1.27.5 or later on 1.27.
 | [`reference`](reference) | Validates web addresses and prepares Witmoot discussion drafts. |
 | [`sandbox`](sandbox) | Confines a service and its children with Bubblewrap. |
 | [`setup`](setup) | Serves the first-owner setup page. See [setup](docs/setup.md). |
-| [`sharelink`](sharelink) | Expiring links that show one item to somebody without an account: fixed lifetimes, digest-only tokens, one neutral answer for every failure, the visitor's card and the management forms. Apps keep links in their own database. See [share links](docs/share-links.md). |
-| [`sharelink/sharelinktest`](sharelink/sharelinktest) | An in-memory share link store and contract checks for an app's store and public route. |
+| [`sharelink`](sharelink) | Expiring links that show one item to somebody without an account: fixed lifetimes, digest-only tokens, one neutral answer for every failure, the visitor's card, the management forms and a member's "Revoke all my links" control. Apps keep links in their own database. See [share links](docs/share-links.md). |
+| [`sharelink/sharelinktest`](sharelink/sharelinktest) | An in-memory share link store and contract checks for an app's store, public route and revoke-all route. |
 | [`smtp`](smtp) | Sends transactional mail through a relay that must use TLS. |
 | [`suite`](suite) | App navigation, linked sign-in and discussion returns. See [suite](docs/suite.md). |
 | [`svcconfig`](svcconfig) | Reads a service's settings the way OpenRC or systemd passes them. See [configuration](docs/configuration.md). |

@@ -1,5 +1,9 @@
 # Release notes
 
+## Unreleased
+
+- `sharelink` gives every app the same expiring share links: a member shares one item with somebody who has no account. Lifetimes are Imvault's (1 day, 1 week by default, 1 month, 3 months or 1 year; never "never"). Tokens carry the app's own prefix and only their digest is stored; the format is Imvault's, so Imvault's existing album links parse unchanged. `Links.Resolve` answers every failure (malformed, unknown, expired, revoked, sharing turned off, item gone, sharer suspended) with one error, and `Public` serves the route with no-store, no-referrer, noindex, nosniff and a script-free Content-Security-Policy, and one neutral 404 page for every failure. The visitor's card shows a title, source, date, plain-text summary, chosen highlights, the sharer's note and name, the expiry and one action; outbound links must be public web addresses. An app may add full content it has already sanitized, and widen `img-src` and similar for that response only. The create form, one-time copy panel, link list and the owner's on and off switch work without JavaScript, and their styles are in `components.css`. Apps keep links in their own database through a six-method `Store`; `sharelinktest` checks that store, including limits under concurrent creates, and the app's public route. No app uses it yet. See [share links](share-links.md).
+
 ## 0.15.1
 
 - The shared workflows build with Go 1.26.12, which fixes the standard library vulnerabilities in `net/http` and `mime/multipart` that the apps' vulnerability scans reach (GO-2026-7037, 7039, 7049, 7051 and 7052). GO-2026-7038 in `encoding/json/v2` is fixed only in Go 1.27.5; no app reaches it. The release-dispatch contract now accepts any exact Go release that has these fixes (1.26.12 or later on 1.26, 1.27.5 or later on 1.27) instead of requiring 1.26.11, so apps can move to patched Go without a matching comfylib change each time.

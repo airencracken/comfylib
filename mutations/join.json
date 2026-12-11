@@ -1,0 +1,370 @@
+[
+  {
+    "name": "join requests stop being live at the instant they expire",
+    "file": "join/request.go",
+    "before": "return r.State == Pending && now.Before(r.Expires())",
+    "after": "return r.State == Pending && !now.After(r.Expires())",
+    "package": "./join",
+    "run": "^TestRequestLiveUntilTheInstantItExpires$"
+  },
+  {
+    "name": "join messages lose bidirectional controls",
+    "file": "join/request.go",
+    "before": "\t\tif bidi(r) {\n\t\t\treturn -1",
+    "after": "\t\tif false && bidi(r) {\n\t\t\treturn -1",
+    "package": "./join",
+    "run": "^TestCleanMessage$"
+  },
+  {
+    "name": "join messages lose directional marks",
+    "file": "join/request.go",
+    "before": "|| r == '\\u200e' || r == '\\u200f' ||",
+    "after": "|| r == '\\u200f' ||",
+    "package": "./join",
+    "run": "^TestCleanMessage$"
+  },
+  {
+    "name": "join usernames refuse invisible format characters",
+    "file": "join/request.go",
+    "before": "unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || bidi(r)",
+    "after": "unicode.IsControl(r) || bidi(r)",
+    "package": "./join",
+    "run": "^TestSubmitRefusesInOrder$"
+  },
+  {
+    "name": "join usernames are capped before the app's rule",
+    "file": "join/request.go",
+    "before": "if name == \"\" || len(name) > MaxUsername ||",
+    "after": "if name == \"\" || len(name) > 2*MaxUsername ||",
+    "package": "./join",
+    "run": "^TestSubmitRefusesInOrder$"
+  },
+  {
+    "name": "join modes outside the allowed set are refused",
+    "file": "join/request.go",
+    "before": "\t\tif a == mode {\n\t\t\treturn mode, nil",
+    "after": "\t\tif a == mode || true {\n\t\t\treturn mode, nil",
+    "package": "./join",
+    "run": "^TestParseMode$"
+  },
+  {
+    "name": "join the ticket secret is at least 32 bytes",
+    "file": "join/requests.go",
+    "before": "len(cfg.Secret) < 32",
+    "after": "len(cfg.Secret) < 31",
+    "package": "./join",
+    "run": "^TestNewChecksConfig$"
+  },
+  {
+    "name": "join the default cap is 50",
+    "file": "join/requests.go",
+    "before": "\t\tcfg.Limit = DefaultLimit",
+    "after": "\t\tcfg.Limit = 1000",
+    "package": "./join",
+    "run": "^TestPausedFormAndRateLimit$"
+  },
+  {
+    "name": "join the queue pauses at the cap",
+    "file": "join/requests.go",
+    "before": "return n >= q.cfg.Limit, err",
+    "after": "return n > q.cfg.Limit, err",
+    "package": "./join",
+    "run": "^TestPausedRevealsNoUsernames$"
+  },
+  {
+    "name": "join a paused form refuses before checking the username",
+    "file": "join/requests.go",
+    "before": "\tif paused {\n\t\treturn NewAccount{}, ErrPaused",
+    "after": "\tif paused && false {\n\t\treturn NewAccount{}, ErrPaused",
+    "package": "./join",
+    "run": "^TestPausedRevealsNoUsernames$"
+  },
+  {
+    "name": "join the password and confirmation must match",
+    "file": "join/requests.go",
+    "before": "\tif s.Password != s.Confirm {",
+    "after": "\tif false {",
+    "package": "./join",
+    "run": "^TestSubmitRefusesInOrder$"
+  },
+  {
+    "name": "join an empty password hash is refused",
+    "file": "join/requests.go",
+    "before": "\t\tif account.PasswordHash == \"\" {",
+    "after": "\t\tif false {",
+    "package": "./join",
+    "run": "^TestHashFailuresAreServerErrors$"
+  },
+  {
+    "name": "join a failed notice keeps the request",
+    "file": "join/requests.go",
+    "before": "\t\t\tq.cfg.Log.Error(\"join: notify owners\", \"error\", err)",
+    "after": "\t\t\treturn Request{}, err",
+    "package": "./join",
+    "run": "^TestNotifyFailureKeepsTheRequest$"
+  },
+  {
+    "name": "join approval refuses expired requests",
+    "file": "join/requests.go",
+    "before": "ok, err := q.cfg.Store.Approve(ctx, key, q.since())",
+    "after": "ok, err := q.cfg.Store.Approve(ctx, key, time.Time{})",
+    "package": "./join",
+    "run": "^TestExpiry$"
+  },
+  {
+    "name": "join decisions need a well-formed nonce",
+    "file": "join/requests.go",
+    "before": "func validKey(k Key) bool { return k.ID > 0 && ValidNonce(k.Nonce) }",
+    "after": "func validKey(k Key) bool { return k.ID > 0 }",
+    "package": "./join",
+    "run": "^TestMalformedKeysNeverReachTheStore$"
+  },
+  {
+    "name": "join decline decisions decline",
+    "file": "join/requests.go",
+    "before": "\tcase Decline:\n\t\treturn q.Decline(ctx, d.Key)",
+    "after": "\tcase Decline:\n\t\treturn q.Approve(ctx, d.Key)",
+    "package": "./join",
+    "run": "^TestDecideDispatches$"
+  },
+  {
+    "name": "join tickets check their signature",
+    "file": "join/ticket.go",
+    "before": "\tif !hmac.Equal(raw[ticketPayload:], ticketMAC(secret, raw[:ticketPayload])) {",
+    "after": "\tif false {",
+    "package": "./join",
+    "run": "^TestTicketRefusesForgeries$"
+  },
+  {
+    "name": "join tickets stop working at the instant they expire",
+    "file": "join/ticket.go",
+    "before": "\tif !now.Before(t.Expires) {",
+    "after": "\tif now.After(t.Expires) {",
+    "package": "./join",
+    "run": "^TestTicketRoundTrip$"
+  },
+  {
+    "name": "join tickets are bound to the request nonce",
+    "file": "join/http.go",
+    "before": "if request.State != Pending || !sameNonce(request.Nonce, t.Key.Nonce) || !request.Live(p.q.cfg.Now()) {\n\t\treturn request, false, nil",
+    "after": "if request.State != Pending || !request.Live(p.q.cfg.Now()) {\n\t\treturn request, false, nil",
+    "package": "./join",
+    "run": "^TestTicketForAnotherRequestOpensNothing$"
+  },
+  {
+    "name": "join the request form checks its CSRF token",
+    "file": "join/http.go",
+    "before": "return hmac.Equal([]byte(r.PostFormValue(CSRFField)), []byte(token.SessionCSRF(c.Value, formPurpose)))",
+    "after": "return true",
+    "package": "./join",
+    "run": "^TestFormRefusesPostsWithoutItsToken$"
+  },
+  {
+    "name": "join the waiting page forms check their token",
+    "file": "join/http.go",
+    "before": "\tif !hmac.Equal([]byte(r.PostFormValue(CSRFField)), []byte(p.waitingCSRF(raw))) {",
+    "after": "\tif !hmac.Equal([]byte(r.PostFormValue(CSRFField)), []byte(p.waitingCSRF(raw))) && false {",
+    "package": "./join",
+    "run": "^TestWithdrawAndLeave$"
+  },
+  {
+    "name": "join requests are rate limited per client",
+    "file": "join/http.go",
+    "before": "if ok, _ := p.cfg.Limiter.Allow(\"join:\" + p.cfg.RateKey(r)); !ok {",
+    "after": "if ok, _ := p.cfg.Limiter.Allow(\"join:\" + p.cfg.RateKey(r)); !ok && ok {",
+    "package": "./join",
+    "run": "^TestPausedFormAndRateLimit$"
+  },
+  {
+    "name": "join the form is closed outside requests mode",
+    "file": "join/http.go",
+    "before": "\tif !open {\n\t\tp.write(w, r, http.StatusNotFound",
+    "after": "\tif !open && open {\n\t\tp.write(w, r, http.StatusNotFound",
+    "package": "./join",
+    "run": "^TestFormIsClosedOutsideRequestsMode$"
+  },
+  {
+    "name": "join cookies are SameSite strict",
+    "file": "join/http.go",
+    "before": "Secure: p.cfg.Secure, SameSite: http.SameSiteStrictMode})",
+    "after": "Secure: p.cfg.Secure, SameSite: http.SameSiteLaxMode})",
+    "package": "./join",
+    "run": "^TestAskingSendsTheRequesterToTheWaitingPage$"
+  },
+  {
+    "name": "join secure cookies take the host prefix",
+    "file": "join/http.go",
+    "before": "\t\treturn \"__Host-\" + name",
+    "after": "\t\treturn name",
+    "package": "./join",
+    "run": "^TestSecureCookiesUseTheHostPrefix$"
+  },
+  {
+    "name": "join the built-in pages forbid framing",
+    "file": "join/http.go",
+    "before": "form-action 'self'; base-uri 'none'; frame-ancestors 'none'\")",
+    "after": "form-action 'self'; base-uri 'none'\")",
+    "package": "./join",
+    "run": "^TestAskingSendsTheRequesterToTheWaitingPage$"
+  },
+  {
+    "name": "join sign-in sends only live pending accounts to the waiting page",
+    "file": "join/http.go",
+    "before": "\tif !request.Live(p.q.cfg.Now()) {\n\t\treturn ErrNotFound",
+    "after": "\tif false {\n\t\treturn ErrNotFound",
+    "package": "./join",
+    "run": "^TestSignedInSendsOnlyPendingAccountsToTheWaitingPage$"
+  },
+  {
+    "name": "join member routes redirect only working tickets",
+    "file": "join/http.go",
+    "before": "\tif _, ok := p.Pending(r); !ok {\n\t\treturn false",
+    "after": "\tif _, ok := p.Pending(r); ok && !ok {\n\t\treturn false",
+    "package": "./join",
+    "run": "^TestWaitingTicketIsBoundToItsRequest$"
+  },
+  {
+    "name": "join request bodies are capped",
+    "file": "join/http.go",
+    "before": "\tr.Body = http.MaxBytesReader(w, r.Body, maxBody)\n\tif err := r.ParseForm(); err != nil {\n\t\thttp.Error(w, \"The form could not be read.\", http.StatusRequestEntityTooLarge)\n\t\treturn\n\t}\n\tif !p.formCSRF(r) {",
+    "after": "\tr.Body = http.MaxBytesReader(w, r.Body, maxBody<<10)\n\tif err := r.ParseForm(); err != nil {\n\t\thttp.Error(w, \"The form could not be read.\", http.StatusRequestEntityTooLarge)\n\t\treturn\n\t}\n\tif !p.formCSRF(r) {",
+    "package": "./join",
+    "run": "^TestFormShowsProblemsAndKeepsWhatWasTyped$"
+  },
+  {
+    "name": "join the queue leaves out expired requests",
+    "file": "join/forms.go",
+    "before": "\t\tif !r.Live(now) {\n\t\t\tcontinue",
+    "after": "\t\tif false {\n\t\t\tcontinue",
+    "package": "./join",
+    "run": "^TestQueueShowsLiveRequestsAsPlainText$"
+  },
+  {
+    "name": "join the queue cleans usernames",
+    "file": "join/forms.go",
+    "before": "Field: RequestField(r.Key()), Username: plaintext.Line(r.Username, MaxUsername),",
+    "after": "Field: RequestField(r.Key()), Username: r.Username,",
+    "package": "./join",
+    "run": "^TestQueueShowsLiveRequestsAsPlainText$"
+  },
+  {
+    "name": "join decision forms carry exactly one of each field",
+    "file": "join/forms.go",
+    "before": "if len(values[FieldRequest]) != 1 || len(values[FieldDecision]) != 1 {",
+    "after": "if len(values[FieldRequest]) == 0 || len(values[FieldDecision]) == 0 {",
+    "package": "./join",
+    "run": "^TestParseDecision$"
+  },
+  {
+    "name": "join decision ids have no leading zeros",
+    "file": "join/forms.go",
+    "before": "if s == \"\" || s[0] == '0' ||",
+    "after": "if s == \"\" ||",
+    "package": "./join",
+    "run": "^TestParseDecision$"
+  },
+  {
+    "name": "join the badge is empty at zero",
+    "file": "join/forms.go",
+    "before": "\tif count <= 0 {\n\t\treturn \"\"",
+    "after": "\tif count < 0 {\n\t\treturn \"\"",
+    "package": "./join",
+    "run": "^TestBadge$"
+  },
+  {
+    "name": "join owner mail quotes the message",
+    "file": "join/mail.go",
+    "before": "b.WriteString(strings.TrimRight(\"> \"+line, \" \") + \"\\n\")",
+    "after": "b.WriteString(line + \"\\n\")",
+    "package": "./join",
+    "run": "^TestOwnerMailContainsHostileText$"
+  },
+  {
+    "name": "join owner mail keeps the site on one line",
+    "file": "join/mail.go",
+    "before": "site := plaintext.Line(m.Site, 60)",
+    "after": "site := m.Site",
+    "package": "./join",
+    "run": "^TestOwnerMailContainsHostileText$"
+  },
+  {
+    "name": "join owner mail refuses credentials in the queue address",
+    "file": "join/mail.go",
+    "before": "queue.Host == \"\" || queue.User != nil ||",
+    "after": "queue.Host == \"\" ||",
+    "package": "./join",
+    "run": "^TestOwnerMailRefusesBadInput$"
+  },
+  {
+    "name": "join the reference store enforces the cap",
+    "file": "join/jointest/memory.go",
+    "before": "\tif waiting >= limit {",
+    "after": "\tif waiting > limit {",
+    "package": "./join/jointest",
+    "run": "^TestMemoryKeepsTheStoreContract$"
+  },
+  {
+    "name": "join the reference store removes only pending accounts",
+    "file": "join/jointest/memory.go",
+    "before": "\ti := m.pending(key)\n\tif i < 0 {\n\t\treturn false, nil\n\t}\n\tm.accounts = slices.Delete",
+    "after": "\ti := m.find(key.ID)\n\tif i < 0 {\n\t\treturn false, nil\n\t}\n\tm.accounts = slices.Delete",
+    "package": "./join/jointest",
+    "run": "^TestMemoryKeepsTheStoreContract$"
+  },
+  {
+    "name": "join CheckStore refuses pending accounts that sign in",
+    "file": "join/jointest/contract.go",
+    "before": "\"joiner1\", Password); !errors.Is(err, join.ErrPending) || id != r.ID {",
+    "after": "\"joiner1\", Password); (err != nil && !errors.Is(err, join.ErrPending)) || id != r.ID {",
+    "package": "./join/jointest",
+    "run": "^TestCheckStoreCatchesBrokenStores$"
+  },
+  {
+    "name": "join CheckRoutes requires the waiting page on member routes",
+    "file": "join/jointest/http.go",
+    "before": "\t\tif r.status != http.StatusSeeOther || r.location != s.Pages.WaitingPath() {",
+    "after": "\t\tif r.status >= 500 {",
+    "package": "./join/jointest",
+    "run": "^TestCheckRoutesCatchesBrokenApps$"
+  },
+  {
+    "name": "join CheckRoutes tries a planted API credential",
+    "file": "join/jointest/http.go",
+    "before": "if res := bare.do(route.Method, route.Path, nil, credential); res.status != http.StatusUnauthorized && res.status != http.StatusForbidden {",
+    "after": "if res := bare.do(route.Method, route.Path, nil, credential); res.status >= 500 {",
+    "package": "./join/jointest",
+    "run": "^TestCheckRoutesCatchesBrokenApps$"
+  },
+  {
+    "name": "join the waiting page compares nonces",
+    "file": "join/http.go",
+    "before": "\treturn ValidNonce(stored) && subtle.ConstantTimeCompare([]byte(stored), []byte(presented)) == 1",
+    "after": "\treturn ValidNonce(stored) && subtle.ConstantTimeCompare([]byte(stored), []byte(stored)) == 1",
+    "package": "./join",
+    "run": "^TestTicketForAnotherRequestOpensNothing$"
+  },
+  {
+    "name": "join decision forms carry a nonce",
+    "file": "join/forms.go",
+    "before": "\tif !ok || !ValidNonce(nonce) {",
+    "after": "\tif !ok {",
+    "package": "./join",
+    "run": "^TestParseDecision$"
+  },
+  {
+    "name": "join the reference store matches nonces",
+    "file": "join/jointest/memory.go",
+    "before": "m.accounts[i].Request.Nonce != key.Nonce",
+    "after": "false",
+    "package": "./join/jointest",
+    "run": "^TestMemoryKeepsTheStoreContract$"
+  },
+  {
+    "name": "join requests get a nonce",
+    "file": "join/requests.go",
+    "before": "Requested: q.now(), Nonce: NewNonce(), Identity: s.Identity}",
+    "after": "Requested: q.now(), Identity: s.Identity}",
+    "package": "./join",
+    "run": "^TestSubmitMakesAPendingAccount$"
+  }
+]

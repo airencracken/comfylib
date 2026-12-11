@@ -173,3 +173,60 @@ main:has(> .comfy-admin-dashboard) { box-sizing: border-box; display: block; wid
   .comfy-collage-host:hover .comfy-collage img, .comfy-collage-host:focus-within .comfy-collage img { transform: scale(1.035); filter: saturate(1.08); }
 }
 @media print { .comfy-collage-more, .comfy-collage-blank span { display: none; } }
+
+/* Share links (sharelink). The public page loads no script; the card reads
+   only the tokens, so it follows the palette and the system light or dark
+   theme. Management pieces sit inside the app's own pages. */
+.comfy-share-page { margin: 0; background: var(--comfy-surface); color: var(--comfy-text); font: var(--comfy-text-base)/1.6 var(--comfy-font); color-scheme: light dark; }
+.comfy-share { box-sizing: border-box; max-width: 44rem; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem) 1rem; }
+.comfy-share-card { box-sizing: border-box; display: grid; gap: var(--comfy-space-3); padding: clamp(1rem, 4vw, 2rem); border: 1px solid var(--comfy-border); border-radius: var(--comfy-radius); background: var(--comfy-raised); color: var(--comfy-text); min-width: 0; overflow-wrap: anywhere; }
+.comfy-share-card *, .comfy-share-card *::before, .comfy-share-card *::after { box-sizing: border-box; }
+.comfy-share-card :where(h1, h2, h3, p, ul, figure, blockquote) { margin: 0; }
+.comfy-share-header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--comfy-space-3); }
+.comfy-share-heading { display: grid; gap: var(--comfy-space-1); flex: 1 1 18rem; min-width: 0; }
+.comfy-share-card h1, .comfy-share-card .comfy-share-heading h2 { font: var(--comfy-heading-weight) var(--comfy-text-xl)/1.25 var(--comfy-heading-font); }
+.comfy-share-quotes h2, .comfy-share-quotes h3 { font: var(--comfy-heading-weight) var(--comfy-text-lg)/1.3 var(--comfy-heading-font); margin-bottom: var(--comfy-space-2); }
+.comfy-share-source, .comfy-share-date, .comfy-share-meta, .comfy-share-note figcaption, .comfy-share-hint { color: var(--comfy-muted); font-size: var(--comfy-text-sm); }
+.comfy-share-source { font-weight: 600; }
+.comfy-share-image { flex: 0 0 auto; width: min(100%, 10rem); aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--comfy-radius-small); background: var(--comfy-surface); }
+.comfy-share-action { margin-top: var(--comfy-space-2); }
+.comfy-share-button { display: inline-flex; align-items: center; min-height: 44px; padding: .6rem 1.1rem; border-radius: var(--comfy-radius-small); background: var(--comfy-accent); color: var(--comfy-accent-text); font-weight: 650; text-decoration: none; }
+.comfy-share-button:hover { text-decoration: underline; }
+.comfy-share-note { padding: var(--comfy-space-2) var(--comfy-space-3); border-inline-start: 4px solid var(--comfy-accent); border-radius: var(--comfy-radius-small); background: var(--comfy-surface); }
+.comfy-share-note blockquote, .comfy-share-summary, .comfy-share-quotes blockquote { display: grid; gap: var(--comfy-space-2); }
+.comfy-share-note p, .comfy-share-summary p, .comfy-share-quotes p, .comfy-share-link-note { unicode-bidi: isolate; white-space: pre-line; }
+.comfy-share-note figcaption { margin-top: var(--comfy-space-1); }
+.comfy-share-quotes ul { display: grid; gap: var(--comfy-space-2); padding: 0; list-style: none; }
+.comfy-share-quotes blockquote { padding-inline-start: var(--comfy-space-2); border-inline-start: 2px solid var(--comfy-border); font-style: italic; }
+.comfy-share-full { max-width: none; }
+.comfy-share-full .comfy-share-header { padding-bottom: var(--comfy-space-2); border-bottom: 1px solid var(--comfy-border); }
+.comfy-share-body { max-width: 65ch; font-size: var(--comfy-text-base); line-height: 1.7; }
+.comfy-share-body :where(p, ul, ol, blockquote, pre, figure, h2, h3, h4) { margin: 0 0 var(--comfy-space-3); }
+.comfy-share-body :where(img, video, picture, svg) { max-width: 100%; height: auto; }
+.comfy-share-body pre { overflow-x: auto; }
+.comfy-share-body a, .comfy-share-meta a { color: var(--comfy-accent); }
+.comfy-share-meta { padding-top: var(--comfy-space-2); border-top: 1px solid var(--comfy-border); }
+.comfy-share-gone h1 { font: var(--comfy-heading-weight) var(--comfy-text-xl)/1.25 var(--comfy-heading-font); }
+.comfy-share-form { display: grid; gap: var(--comfy-space-2); max-width: 36rem; }
+.comfy-share-form select, .comfy-share-form textarea { box-sizing: border-box; width: 100%; min-height: 44px; font: inherit; }
+.comfy-share-form button, .comfy-share-switch button, .comfy-share-revoke { justify-self: start; min-height: 44px; }
+.comfy-share-options { display: grid; gap: var(--comfy-space-1); margin: 0; padding: var(--comfy-space-2); border: 1px solid var(--comfy-border); border-radius: var(--comfy-radius-small); min-width: 0; }
+.comfy-share-options label, .comfy-share-switch label { display: flex; align-items: flex-start; gap: .5rem; min-height: 44px; overflow-wrap: anywhere; }
+.comfy-share-options input, .comfy-share-switch input { min-width: 1.25rem; min-height: 1.25rem; margin-top: .2rem; }
+.comfy-share-copy { display: grid; gap: var(--comfy-space-1); }
+.comfy-share-copy h2 { margin: 0; font: var(--comfy-heading-weight) var(--comfy-text-lg)/1.3 var(--comfy-heading-font); }
+.comfy-share-copy input { box-sizing: border-box; width: 100%; min-height: 44px; font-family: ui-monospace, monospace; }
+.comfy-share-links { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.comfy-share-link { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--comfy-space-2); padding-block: var(--comfy-space-2); border-bottom: 1px solid var(--comfy-border); }
+.comfy-share-link-main { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
+.comfy-share-link-main p { margin: 0; }
+.comfy-share-link-title { font-weight: 600; }
+.comfy-share-link-meta { color: var(--comfy-muted); font-size: var(--comfy-text-sm); }
+.comfy-share-link[data-status="working"] .comfy-share-status { color: var(--comfy-text); font-weight: 600; }
+.comfy-share-link form { margin: 0; }
+.comfy-share-revoke { color: var(--comfy-danger); }
+.comfy-share-empty { color: var(--comfy-muted); }
+.comfy-share-switch { display: grid; gap: var(--comfy-space-2); max-width: 42rem; }
+.comfy-share-switch p { margin: 0; }
+@media(max-width: 30rem) { .comfy-share-image { width: 100%; aspect-ratio: 16 / 9; } .comfy-share-button { width: 100%; justify-content: center; } }
+@media print { .comfy-share-button { color: var(--comfy-text); background: none; border: 1px solid var(--comfy-border); } }

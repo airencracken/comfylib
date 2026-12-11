@@ -1,6 +1,15 @@
 package sharelink // import "github.com/airencracken/comfylib/sharelink"
 
 const (
+	MaxTitle   = 300
+	MaxSource  = 120
+	MaxSharer  = 80
+	MaxSummary = 2000
+	MaxQuote   = 1000
+	MaxQuotes  = 20
+)
+
+const (
 	DefaultLifetimeDays = 7
 	MaxLifetimeDays     = 365
 )
@@ -11,6 +20,19 @@ const (
 	MaxInclude = 32
 
 	MaxIncludeValue = 64
+)
+
+const (
+	FieldLifetime = "lifetime"
+	FieldNote     = "note"
+	FieldInclude  = "include"
+
+	FieldEnabled = "enabled"
+)
+
+const (
+	UnavailableTitle   = "This link has expired or is no longer available"
+	UnavailableMessage = "Ask whoever sent it to you for a new link."
 )
 
 var (
@@ -35,18 +57,76 @@ var (
 	ErrConfig = errors.New("sharelink: incomplete configuration")
 )
 
+var ErrAllowance = errors.New("sharelink: a card may widen only img-src, media-src, font-src or style-src")
+
 var ErrLifetime = errors.New("choose how long the link works: 1 day, 1 week, 1 month, 3 months or 1 year")
 
 var ErrScheme = errors.New("sharelink: a scheme is 2 to 8 lowercase letters or digits, starting with a letter")
 
 var ErrToken = errors.New("sharelink: not a share link token")
 
+func BasePolicy() csp.Policy
+
+func CopyPanel(link string) template.HTML
+
+func ParseSwitch(values url.Values) bool
+
+func Policy(allow []Allowance) (csp.Policy, error)
+
+func SetHeaders(h http.Header, policy csp.Policy)
+
 func ValidItem(item Item) bool
+
+func WriteCard(w http.ResponseWriter, r *http.Request, page Page, card Card) error
+
+func WriteUnavailable(w http.ResponseWriter, r *http.Request, page Page)
+
+type Action struct {
+	Label string
+
+	URL      string
+	External bool
+}
 
 type Actor struct {
 	Member int64
 	Owner  bool
 }
+
+type Allowance struct {
+	Directive string
+	Sources   []string
+}
+
+type Card struct {
+	Title string
+
+	Source string
+
+	Date time.Time
+
+	Summary string
+
+	QuotesLabel string
+
+	Quotes []string
+
+	Note string
+
+	Sharer string
+
+	Expires time.Time
+
+	Action Action
+
+	Image Image
+
+	Body template.HTML
+
+	Allow []Allowance
+}
+
+func (c Card) HTML(times displaytime.Formatter) template.HTML
 
 type Config struct {
 	Scheme Scheme
@@ -75,6 +155,38 @@ type Filter struct {
 	WorkingAt time.Time
 
 	Limit int
+}
+
+type Form struct {
+	Action string
+
+	CSRFField, CSRF string
+
+	Lifetime int
+
+	Note string
+
+	OptionsLegend string
+
+	Options []Option
+
+	Error string
+
+	Submit string
+}
+
+func (f Form) HTML() template.HTML
+
+type FormInput struct {
+	Lifetime Lifetime
+	Note     string
+	Include  []string
+}
+
+func ParseForm(values url.Values) (FormInput, error)
+
+type Image struct {
+	URL, Alt string
 }
 
 type Item struct {
@@ -157,6 +269,49 @@ func (l *Links) RevokeOnItem(ctx context.Context, item Item, id int64) error
 
 func (l *Links) Scheme() Scheme
 
+type List struct {
+	Rows []Row
+
+	CSRFField, CSRF string
+
+	Now time.Time
+
+	Times displaytime.Formatter
+
+	Empty string
+}
+
+func (l List) HTML() template.HTML
+
+type Option struct {
+	Value, Label string
+	Checked      bool
+}
+
+type Page struct {
+	Lang string
+
+	Stylesheets []string
+
+	Palette ui.Palette
+
+	Times displaytime.Formatter
+}
+
+type Public struct {
+	Links *Links
+
+	Token func(r *http.Request) string
+
+	Card func(ctx context.Context, link Link) (Card, error)
+
+	Page Page
+
+	Log *slog.Logger
+}
+
+func (p Public) ServeHTTP(w http.ResponseWriter, r *http.Request)
+
 type Request struct {
 	Member   int64
 	Item     Item
@@ -165,6 +320,18 @@ type Request struct {
 	Note string
 
 	Include []string
+}
+
+type Row struct {
+	Link Link
+
+	Title string
+
+	ItemURL string
+
+	Member string
+
+	RevokeURL string
 }
 
 type Scheme string
@@ -200,6 +367,14 @@ type Store interface {
 
 	RevokeMember(ctx context.Context, member int64, at time.Time) (int, error)
 }
+
+type Switch struct {
+	Action, CSRFField, CSRF string
+	Enabled                 bool
+	Error, Notice           string
+}
+
+func (s Switch) HTML() template.HTML
 
 type Token struct {
 	Full string

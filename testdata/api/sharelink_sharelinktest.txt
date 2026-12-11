@@ -9,7 +9,14 @@ const Scheme sharelink.Scheme = "chk"
 
 var Start = time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
 
+func CheckPublic(t *testing.T, s PublicSetup)
+
 func CheckStore(t *testing.T, setup StoreSetup)
+
+type Failure struct {
+	Name    string
+	Arrange func(t *testing.T) string
+}
 
 type Memory struct {
 	// contains filtered or unexported fields
@@ -28,6 +35,20 @@ func (m *Memory) Revoke(_ context.Context, id, member int64, at time.Time) (bool
 func (m *Memory) RevokeAny(_ context.Context, id int64, at time.Time) (bool, error)
 
 func (m *Memory) RevokeMember(_ context.Context, member int64, at time.Time) (int, error)
+
+type PublicSetup struct {
+	Handler http.Handler
+
+	Path func(token string) string
+
+	Scheme sharelink.Scheme
+
+	Working func(t *testing.T) string
+
+	Failures []Failure
+
+	Forbidden []string
+}
 
 type StoreSetup struct {
 	Open func(t *testing.T) sharelink.Store

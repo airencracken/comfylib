@@ -33,7 +33,8 @@ func TestEveryShareClassIsStyled(t *testing.T) {
 		string(sharelink.Form{Action: "/f", Options: []sharelink.Option{{Value: "a", Label: "A"}}}.HTML()) +
 		string(sharelink.CopyPanel("https://x.example/s")) +
 		string(sharelink.List{Rows: []sharelink.Row{{Link: sharelink.Link{Expires: t0.AddDate(1, 0, 0)}, RevokeURL: "/r", ItemURL: "/i"}}}.HTML()) +
-		string(sharelink.List{}.HTML()) + string(sharelink.Switch{Action: "/s"}.HTML())
+		string(sharelink.List{}.HTML()) + string(sharelink.Switch{Action: "/s"}.HTML()) +
+		string(sharelink.MemberLinks{RevokeAll: sharelink.RevokeAll{Action: "/r", Working: 2, Notice: "n", Error: "e"}}.HTML())
 	classes := map[string]bool{}
 	for _, attr := range regexp.MustCompile(`class="([^"]*)"`).FindAllStringSubmatch(markup, -1) {
 		for _, c := range strings.Fields(attr[1]) {
@@ -45,7 +46,7 @@ func TestEveryShareClassIsStyled(t *testing.T) {
 			t.Errorf("class %s has no style in components.css", c)
 		}
 	}
-	for _, want := range []string{"comfy-share-card", "comfy-share-body", "comfy-share-summary", "comfy-share-form", "comfy-share-links", "comfy-share-switch", "comfy-share-gone"} {
+	for _, want := range []string{"comfy-share-card", "comfy-share-body", "comfy-share-summary", "comfy-share-form", "comfy-share-links", "comfy-share-switch", "comfy-share-gone", "comfy-share-mine", "comfy-share-revoke-all", "comfy-share-revoke-all-form"} {
 		if !classes[want] {
 			t.Errorf("no template writes %s", want)
 		}

@@ -280,6 +280,118 @@
     "run": "^TestMemoryKeepsTheContract$"
   },
   {
+    "name": "sharelink revoke-all needs a member",
+    "file": "sharelink/revokeall.go",
+    "before": "func (l *Links) RevokeAllMine(ctx context.Context, actor Actor) (int, error) {\n\tif actor.Member <= 0 {",
+    "after": "func (l *Links) RevokeAllMine(ctx context.Context, actor Actor) (int, error) {\n\tif actor.Member < 0 {",
+    "package": "./sharelink",
+    "run": "^TestRevokeAllMineNeedsAMember$"
+  },
+  {
+    "name": "sharelink revoke-all revokes the actor's own links",
+    "file": "sharelink/revokeall.go",
+    "before": "l.cfg.Store.RevokeMember(ctx, actor.Member, ",
+    "after": "l.cfg.Store.RevokeMember(ctx, actor.Member+1, ",
+    "package": "./sharelink",
+    "run": "^TestRevokeAllMineRevokesOnlyTheActorsWorkingLinks$"
+  },
+  {
+    "name": "sharelink working count counts only working links",
+    "file": "sharelink/revokeall.go",
+    "before": "Filter{Member: actor.Member, WorkingAt: l.cfg.Now()}",
+    "after": "Filter{Member: actor.Member}",
+    "package": "./sharelink",
+    "run": "^TestRevokeAllMineRevokesOnlyTheActorsWorkingLinks$"
+  },
+  {
+    "name": "sharelink working count needs a member",
+    "file": "sharelink/revokeall.go",
+    "before": "func (l *Links) WorkingMine(ctx context.Context, actor Actor) (int, error) {\n\tif actor.Member <= 0 {",
+    "after": "func (l *Links) WorkingMine(ctx context.Context, actor Actor) (int, error) {\n\tif actor.Member < 0 {",
+    "package": "./sharelink",
+    "run": "^TestRevokeAllMineNeedsAMember$"
+  },
+  {
+    "name": "sharelink revoke-all needs the box ticked with 1",
+    "file": "sharelink/revokeall.go",
+    "before": "values.Get(FieldConfirm) != \"1\"",
+    "after": "values.Get(FieldConfirm) == \"\"",
+    "package": "./sharelink",
+    "run": "^TestParseRevokeAll$"
+  },
+  {
+    "name": "sharelink revoked notice says link for one",
+    "file": "sharelink/revokeall.go",
+    "before": "case n == 1:",
+    "after": "case n == 0:",
+    "package": "./sharelink",
+    "run": "^TestRevokedNotice$"
+  },
+  {
+    "name": "sharelink revoke-all hides with no working links",
+    "file": "sharelink/revokeall.go",
+    "before": "r.Working <= 0 && r.Notice == \"\"",
+    "after": "r.Working < 0 && r.Notice == \"\"",
+    "package": "./sharelink",
+    "run": "^TestRevokeAllStates$"
+  },
+  {
+    "name": "sharelink revoke-all offers the form only for working links",
+    "file": "sharelink/manage.go",
+    "before": "`{{if gt .Working 0}}<p id=\"comfy-share-revoke-all-help\">",
+    "after": "`{{if true}}<p id=\"comfy-share-revoke-all-help\">",
+    "package": "./sharelink",
+    "run": "^TestRevokeAllStates$"
+  },
+  {
+    "name": "sharelink revoke-all confirmation box is required",
+    "file": "sharelink/manage.go",
+    "before": "value=\"1\" required aria-describedby",
+    "after": "value=\"1\" aria-describedby",
+    "package": "./sharelink",
+    "run": "^TestRevokeAllMarkup$"
+  },
+  {
+    "name": "sharelink revoke-all form carries the CSRF field",
+    "file": "sharelink/manage.go",
+    "before": "method=\"post\">` +\n\t`{{if .CSRFField}}<input type=\"hidden\" name=\"{{.CSRFField}}\" value=\"{{.CSRF}}\">{{end}}` +\n\t`<label><input type=\"checkbox\" name=\"confirm\"",
+    "after": "method=\"post\">` +\n\t`<label><input type=\"checkbox\" name=\"confirm\"",
+    "package": "./sharelink",
+    "run": "^TestRevokeAllMarkup$"
+  },
+  {
+    "name": "sharelink revoke-all notice is announced",
+    "file": "sharelink/manage.go",
+    "before": "<p class=\"comfy-notice\" role=\"status\">{{.Notice}}</p>{{end}}` +\n\t`{{if .Error}}<p class=\"comfy-notice comfy-notice-error\" role=\"alert\">{{.Error}}</p>{{end}}` +\n\t`{{if gt",
+    "after": "<p class=\"comfy-notice\">{{.Notice}}</p>{{end}}` +\n\t`{{if .Error}}<p class=\"comfy-notice comfy-notice-error\" role=\"alert\">{{.Error}}</p>{{end}}` +\n\t`{{if gt",
+    "package": "./sharelink",
+    "run": "^TestRevokeAllStates$"
+  },
+  {
+    "name": "sharelink revoke-all error reopens the confirmation",
+    "file": "sharelink/manage.go",
+    "before": "{{if .Error}} open{{end}}><summary>Revoke all my links",
+    "after": "><summary>Revoke all my links",
+    "package": "./sharelink",
+    "run": "^TestRevokeAllStates$"
+  },
+  {
+    "name": "sharelink member page says when sharing is off",
+    "file": "sharelink/revokeall.go",
+    "before": "\tif !p.Enabled {",
+    "after": "\tif p.Enabled && !p.Enabled {",
+    "package": "./sharelink",
+    "run": "^TestMemberLinksMarkup$"
+  },
+  {
+    "name": "sharelink member page puts revoke-all above the list",
+    "file": "sharelink/manage.go",
+    "before": "{{.RevokeAll}}{{.List}}",
+    "after": "{{.List}}{{.RevokeAll}}",
+    "package": "./sharelink",
+    "run": "^TestMemberLinksMarkup$"
+  },
+  {
     "name": "sharelinktest memory revokes only working links of a member",
     "file": "sharelink/sharelinktest/memory.go",
     "before": "if l.Member == member && working(*l, at) {",
@@ -294,5 +406,53 @@
     "after": "if revokedNow < 0 {",
     "package": "./sharelink/sharelinktest",
     "run": "^TestCheckStoreCatchesBrokenStores$"
+  },
+  {
+    "name": "sharelinktest revoke-all check needs CSRF",
+    "file": "sharelink/sharelinktest/revokeall.go",
+    "before": "if status := s.Post(t, MemberA, confirmed(), false); status < 400 {",
+    "after": "if status := s.Post(t, MemberA, confirmed(), false); status < 0 {",
+    "package": "./sharelink/sharelinktest",
+    "run": "^TestCheckRevokeAllCatchesBadRoutes$"
+  },
+  {
+    "name": "sharelinktest revoke-all check spoofs another member",
+    "file": "sharelink/sharelinktest/revokeall.go",
+    "before": "form.Set(field, strconv.FormatInt(MemberB, 10))",
+    "after": "form.Set(field, strconv.FormatInt(MemberA, 10))",
+    "package": "./sharelink/sharelinktest",
+    "run": "^TestCheckRevokeAllCatchesBadRoutes$"
+  },
+  {
+    "name": "sharelinktest revoke-all check spoofs the owner flag",
+    "file": "sharelink/sharelinktest/revokeall.go",
+    "before": "\tform.Set(\"owner\", \"1\")\n",
+    "after": "",
+    "package": "./sharelink/sharelinktest",
+    "run": "^TestCheckRevokeAllCatchesBadRoutes$"
+  },
+  {
+    "name": "sharelinktest revoke-all check needs confirmation",
+    "file": "sharelink/sharelinktest/revokeall.go",
+    "before": "s.expectUntouched(t, \"after a post \"+name, a, b)",
+    "after": "_ = name",
+    "package": "./sharelink/sharelinktest",
+    "run": "^TestCheckRevokeAllCatchesBadRoutes$"
+  },
+  {
+    "name": "sharelinktest revoke-all check works while sharing is off",
+    "file": "sharelink/sharelinktest/revokeall.go",
+    "before": "\tif s.Disable == nil {\n\t\treturn\n\t}",
+    "after": "\tif true {\n\t\treturn\n\t}",
+    "package": "./sharelink/sharelinktest",
+    "run": "^TestCheckRevokeAllCatchesBadRoutes$"
+  },
+  {
+    "name": "sharelinktest revoke-all check tries a second post",
+    "file": "sharelink/sharelinktest/revokeall.go",
+    "before": "if status := s.Post(t, MemberA, confirmed(), true); status >= 400 {",
+    "after": "if status := 200; status >= 400 {",
+    "package": "./sharelink/sharelinktest",
+    "run": "^TestCheckRevokeAllCatchesBadRoutes$"
   }
 ]

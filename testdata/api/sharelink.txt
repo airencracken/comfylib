@@ -35,6 +35,8 @@ const (
 	UnavailableMessage = "Ask whoever sent it to you for a new link."
 )
 
+const FieldConfirm = "confirm"
+
 var (
 	ErrNotFound = errors.New("sharelink: no such link")
 
@@ -61,6 +63,8 @@ var ErrAllowance = errors.New("sharelink: a card may widen only img-src, media-s
 
 var ErrLifetime = errors.New("choose how long the link works: 1 day, 1 week, 1 month, 3 months or 1 year")
 
+var ErrNotConfirmed = errors.New("tick the box to confirm that you want to stop all your links")
+
 var ErrScheme = errors.New("sharelink: a scheme is 2 to 8 lowercase letters or digits, starting with a letter")
 
 var ErrToken = errors.New("sharelink: not a share link token")
@@ -69,9 +73,13 @@ func BasePolicy() csp.Policy
 
 func CopyPanel(link string) template.HTML
 
+func ParseRevokeAll(values url.Values) error
+
 func ParseSwitch(values url.Values) bool
 
 func Policy(allow []Allowance) (csp.Policy, error)
+
+func RevokedNotice(n int) string
 
 func SetHeaders(h http.Header, policy csp.Policy)
 
@@ -263,11 +271,15 @@ func (l *Links) Resolve(ctx context.Context, presented string) (Link, error)
 
 func (l *Links) Revoke(ctx context.Context, actor Actor, id int64) error
 
+func (l *Links) RevokeAllMine(ctx context.Context, actor Actor) (int, error)
+
 func (l *Links) RevokeMember(ctx context.Context, member int64) (int, error)
 
 func (l *Links) RevokeOnItem(ctx context.Context, item Item, id int64) error
 
 func (l *Links) Scheme() Scheme
+
+func (l *Links) WorkingMine(ctx context.Context, actor Actor) (int, error)
 
 type List struct {
 	Rows []Row
@@ -282,6 +294,18 @@ type List struct {
 }
 
 func (l List) HTML() template.HTML
+
+type MemberLinks struct {
+	Enabled bool
+
+	Disabled string
+
+	RevokeAll RevokeAll
+
+	List List
+}
+
+func (p MemberLinks) HTML() template.HTML
 
 type Option struct {
 	Value, Label string
@@ -321,6 +345,20 @@ type Request struct {
 
 	Include []string
 }
+
+type RevokeAll struct {
+	Action string
+
+	CSRFField, CSRF string
+
+	Working int
+
+	Error string
+
+	Notice string
+}
+
+func (r RevokeAll) HTML() template.HTML
 
 type Row struct {
 	Link Link

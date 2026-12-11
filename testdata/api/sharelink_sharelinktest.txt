@@ -11,6 +11,8 @@ var Start = time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
 
 func CheckPublic(t *testing.T, s PublicSetup)
 
+func CheckRevokeAll(t *testing.T, s RevokeAllSetup)
+
 func CheckStore(t *testing.T, setup StoreSetup)
 
 type Failure struct {
@@ -48,6 +50,18 @@ type PublicSetup struct {
 	Failures []Failure
 
 	Forbidden []string
+}
+
+type RevokeAllSetup struct {
+	Store sharelink.Store
+
+	Items [3]sharelink.Item
+
+	Post func(t *testing.T, member int64, form url.Values, csrf bool) int
+
+	Disable func(t *testing.T)
+
+	Now func() time.Time
 }
 
 type StoreSetup struct {

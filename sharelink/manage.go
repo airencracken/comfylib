@@ -124,7 +124,22 @@ var manageTemplates = template.Must(template.New("manage").Funcs(template.FuncMa
 	`<label><input type="checkbox" name="enabled" value="1"{{if .Enabled}} checked{{end}} aria-describedby="comfy-share-switch-help"> Let members share items by link with people who have no account</label>` +
 	`<p id="comfy-share-switch-help" class="comfy-share-hint">Turning this off stops every existing link working until you turn it back on. Links still expire on their own dates.</p>` +
 	`{{if .Error}}<p class="comfy-notice comfy-notice-error" role="alert">{{.Error}}</p>{{end}}{{if .Notice}}<p class="comfy-notice" role="status">{{.Notice}}</p>{{end}}` +
-	`<button type="submit">Save</button></form>{{end}}`))
+	`<button type="submit">Save</button></form>{{end}}` +
+
+	`{{define "revokeall"}}<section class="comfy-share-revoke-all" aria-labelledby="comfy-share-revoke-all-title">` +
+	`<h2 id="comfy-share-revoke-all-title">Revoke all your links</h2>` +
+	`{{if .Notice}}<p class="comfy-notice" role="status">{{.Notice}}</p>{{end}}` +
+	`{{if .Error}}<p class="comfy-notice comfy-notice-error" role="alert">{{.Error}}</p>{{end}}` +
+	`{{if gt .Working 0}}<p id="comfy-share-revoke-all-help">{{.Summary}} Anyone holding one of your links will see that it is no longer available.</p>` +
+	`<details class="comfy-confirm comfy-share-revoke-all-confirm"{{if .Error}} open{{end}}><summary>Revoke all my links…</summary>` +
+	`<form class="comfy-share-revoke-all-form" action="{{.Action}}" method="post">` +
+	`{{if .CSRFField}}<input type="hidden" name="{{.CSRFField}}" value="{{.CSRF}}">{{end}}` +
+	`<label><input type="checkbox" name="confirm" value="1" required aria-describedby="comfy-share-revoke-all-help"> {{.Confirm}}</label>` +
+	`<button type="submit" class="comfy-share-revoke">Revoke all my links</button></form></details>{{end}}</section>{{end}}` +
+
+	`{{define "memberlinks"}}<div class="comfy-share-mine">` +
+	`{{if .Disabled}}<p class="comfy-notice" role="status">{{.Disabled}}</p>{{end}}` +
+	`{{.RevokeAll}}{{.List}}</div>{{end}}`))
 
 func render(name string, data any) template.HTML {
 	var out strings.Builder

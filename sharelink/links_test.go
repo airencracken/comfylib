@@ -84,7 +84,7 @@ func TestCreateValidatesTheRequest(t *testing.T) {
 		"no member":         {func(r *sharelink.Request) { r.Member = 0 }, sharelink.ErrConfig},
 		"zero lifetime":     {func(r *sharelink.Request) { r.Lifetime = sharelink.Lifetime{} }, sharelink.ErrLifetime},
 		"forged lifetime":   {func(r *sharelink.Request) { r.Lifetime = sharelink.Lifetime{Days: 3650, Label: "1 year"} }, sharelink.ErrLifetime},
-		"relabelled":        {func(r *sharelink.Request) { r.Lifetime.Label = "forever" }, sharelink.ErrLifetime},
+		"relabeled":         {func(r *sharelink.Request) { r.Lifetime.Label = "forever" }, sharelink.ErrLifetime},
 		"no item kind":      {func(r *sharelink.Request) { r.Item.Kind = "" }, sharelink.ErrItem},
 		"no item id":        {func(r *sharelink.Request) { r.Item.ID = "" }, sharelink.ErrItem},
 		"kind case":         {func(r *sharelink.Request) { r.Item.Kind = "Story" }, sharelink.ErrItem},

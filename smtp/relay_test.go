@@ -36,7 +36,7 @@ type session struct {
 type fakeRelay struct {
 	listener net.Listener
 	sessions chan session
-	// advertiseStartTLS makes the relay offer STARTTLS. It is honoured only
+	// advertiseStartTLS makes the relay offer STARTTLS. It is honored only
 	// when certificate is set; otherwise STARTTLS is refused.
 	advertiseStartTLS bool
 	certificate       *tls.Certificate

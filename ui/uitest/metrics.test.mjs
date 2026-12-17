@@ -58,9 +58,9 @@ test('the contract rejects per-person tables, partial sections and untokenized s
     'missing traffic table': { captions: ['Slowest routes', 'Routes with errors', 'Daily security events'] },
     'missing operations': { headings: ['Instance overview'] },
     'fixed title size': { override: { '.comfy-admin-heading h1': { fontSize: '30px' } } },
-    'fixed panel colour': { override: { '.comfy-admin-section': { backgroundColor: 'rgb(32, 41, 55)', padding: '24px' } } },
-    'fixed canvas colour': { override: { main: { backgroundColor: 'rgb(243, 245, 248)' } } },
-    'fixed label colour': { override: { '.comfy-metrics dt': { fontSize: '14px', color: 'rgb(88, 101, 121)' } } },
+    'fixed panel color': { override: { '.comfy-admin-section': { backgroundColor: 'rgb(32, 41, 55)', padding: '24px' } } },
+    'fixed canvas color': { override: { main: { backgroundColor: 'rgb(243, 245, 248)' } } },
+    'fixed label color': { override: { '.comfy-metrics dt': { fontSize: '14px', color: 'rgb(88, 101, 121)' } } },
     'fixed corners': { override: { '.comfy-metrics > div': { borderTopLeftRadius: '10px' } } },
   };
   for (const [name, options] of Object.entries(failures)) {

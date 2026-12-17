@@ -176,7 +176,7 @@ func TestClientTimesOut(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if _, err := NewClient(ClientOptions{}).Check(ctx, url); !errors.Is(err, context.Canceled) {
-		t.Fatal("a cancelled context must stop the check", err)
+		t.Fatal("a canceled context must stop the check", err)
 	}
 }
 

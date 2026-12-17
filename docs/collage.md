@@ -38,7 +38,7 @@ through `html/template`, which replaces unsafe URLs.
 ## Styling
 
 Load `components.css`. The collage reads only the shared `--comfy-*` tokens:
-gaps take `--comfy-raised`, so place it on a panel of that colour.
+gaps take `--comfy-raised`, so place it on a panel of that color.
 
 - `--comfy-collage-ratio` sets the frame (4:3, or 16:9 on narrow screens).
   Override it on a more specific selector, such as `.album-card .comfy-collage`.

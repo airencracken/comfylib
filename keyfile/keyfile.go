@@ -162,7 +162,7 @@ func create(path string, data []byte, fs files) (err error) {
 func load(path string, size int, enc Encoding) ([]byte, error) {
 	file, err := os.Open(path)
 	if err != nil {
-		// Still recognisable as os.ErrNotExist, which is what tells
+		// Still recognizable as os.ErrNotExist, which is what tells
 		// loadOrCreate to create the file.
 		return nil, fmt.Errorf("keyfile: open %s: %w", path, err)
 	}

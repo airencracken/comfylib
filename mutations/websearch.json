@@ -8,7 +8,7 @@
     "run": "^TestBrowserAddresses$"
   },
   {
-    "name": "SearXNG search honours the configured engine",
+    "name": "SearXNG search honors the configured engine",
     "file": "websearch/api.go",
     "before": "values.Set(\"engines\", p.engine)",
     "after": "values.Set(\"categories\", p.engine)",

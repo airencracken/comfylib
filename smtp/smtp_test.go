@@ -147,7 +147,7 @@ func TestSendHonoursContextCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if err := sender.Send(ctx, Message{To: "b@example.org", Subject: "x", Body: "y"}); !errors.Is(err, context.Canceled) {
-		t.Fatalf("expected a cancelled context to stop the send: %v", err)
+		t.Fatalf("expected a canceled context to stop the send: %v", err)
 	}
 }
 

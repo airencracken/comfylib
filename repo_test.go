@@ -16,7 +16,7 @@ import (
 	"unicode/utf8"
 )
 
-// Every Go file, fixtures included, carries the licence identifier first.
+// Every Go file, fixtures included, carries the license identifier first.
 func TestSourceFilesCarryTheLicenceHeader(t *testing.T) {
 	root, err := os.OpenRoot(".")
 	if err != nil {
@@ -38,7 +38,7 @@ func TestSourceFilesCarryTheLicenceHeader(t *testing.T) {
 			return err
 		}
 		if !bytes.HasPrefix(data, []byte("// SPDX-License-Identifier: AGPL-3.0-or-later\n")) {
-			t.Errorf("%s does not start with the SPDX licence line", path)
+			t.Errorf("%s does not start with the SPDX license line", path)
 		}
 		return nil
 	})

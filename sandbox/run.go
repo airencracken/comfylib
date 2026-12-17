@@ -20,7 +20,7 @@ type serviceLog struct{ io.Writer }
 
 // Run supervises Bubblewrap and forwards shutdown to the actual server.
 // Bubblewrap's outer monitor does not forward SIGTERM itself. JSON status gives
-// us the server's host PID; --as-pid-1 avoids signalling an intermediate reaper.
+// us the server's host PID; --as-pid-1 avoids signaling an intermediate reaper.
 //
 // args are the policy followed by "--" and the command, normally /app/server.
 // Run returns when the server exits, or after ctx ends and the server has

@@ -108,10 +108,10 @@ func rollback(f fixture) {
 		f.t.Fatal("failed write changed preference")
 	}
 	f.exec(`DROP TRIGGER comfy_timezone_failure`)
-	cancelled, cancel := context.WithCancel(f.ctx)
+	canceled, cancel := context.WithCancel(f.ctx)
 	cancel()
-	if displaytime.Save(cancelled, f.db, update, 301, "Asia/Tokyo") == nil || f.read(301) != before {
-		f.t.Fatal("cancelled update changed preference")
+	if displaytime.Save(canceled, f.db, update, 301, "Asia/Tokyo") == nil || f.read(301) != before {
+		f.t.Fatal("canceled update changed preference")
 	}
 }
 func startup(f fixture) {

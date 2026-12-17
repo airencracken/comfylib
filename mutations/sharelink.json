@@ -16,7 +16,7 @@
     "run": "^TestResolveComparesDigests$"
   },
   {
-    "name": "sharelink resolve honours the owner switch",
+    "name": "sharelink resolve honors the owner switch",
     "file": "sharelink/links.go",
     "before": "\tif !enabled {\n\t\treturn Link{}, ErrUnavailable\n\t}",
     "after": "\tif !enabled && enabled {\n\t\treturn Link{}, ErrUnavailable\n\t}",
@@ -24,7 +24,7 @@
     "run": "^TestOwnerSwitch$"
   },
   {
-    "name": "sharelink create honours the owner switch",
+    "name": "sharelink create honors the owner switch",
     "file": "sharelink/links.go",
     "before": "return Created{}, ErrDisabled",
     "after": "return Created{}, nil",

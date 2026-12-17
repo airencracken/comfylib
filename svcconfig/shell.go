@@ -126,7 +126,7 @@ func (p *valueParser) unsupported() error {
 }
 
 // splitConfigWords splits a systemd Environment= value into its assignments,
-// honouring quotes and backslash escapes.
+// honoring quotes and backslash escapes.
 func splitConfigWords(raw string) ([]string, error) {
 	var s wordSplitter
 	for index := 0; index < len(raw); {

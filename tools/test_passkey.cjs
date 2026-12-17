@@ -54,7 +54,7 @@ test('only same-site paths are followed', () => {
 });
 
 test('errors are described in plain words', () => {
-	assert.match(passkey.message({ name: 'NotAllowedError' }), /cancelled/);
+	assert.match(passkey.message({ name: 'NotAllowedError' }), /canceled/);
 	assert.match(passkey.message({ name: 'InvalidStateError' }), /already saved/);
 	assert.match(passkey.message(new Error('x')), /Try again/);
 });
@@ -92,7 +92,7 @@ test('sign-in posts the challenge answer and follows only a local redirect', asy
 	assert.equal(button.disabled, false);
 });
 
-test('a refused or cancelled sign-in shows a message and stays put', async () => {
+test('a refused or canceled sign-in shows a message and stays put', async () => {
 	const button = control({ passkeySignIn: 'step', csrf: 'tok' });
 	const env = {
 		fetch: async () => response(true, { publicKey: { challenge: 'AQID' } }),
@@ -100,7 +100,7 @@ test('a refused or cancelled sign-in shows a message and stays put', async () =>
 		location: { assign() { throw new Error('must not navigate'); } },
 	};
 	await passkey.signIn(button, env);
-	assert.match(button.status.textContent, /cancelled/);
+	assert.match(button.status.textContent, /canceled/);
 	const refused = control({ passkeySignIn: 'sign-in', csrf: 'tok' });
 	await passkey.signIn(refused, { fetch: async () => response(false, { error: 'That passkey did not work.' }), location: env.location });
 	assert.equal(refused.status.textContent, 'That passkey did not work.');

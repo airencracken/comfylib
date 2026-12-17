@@ -151,14 +151,14 @@ func (s *SMTP) Send(ctx context.Context, msg Message) (err error) {
 	if err != nil {
 		return err
 	}
-	// Closing the dialled connection also closes any TLS layer the client
+	// Closing the dialed connection also closes any TLS layer the client
 	// adds. After a successful Quit it is already closed, which is expected.
 	defer func() {
 		if closeErr := conn.Close(); closeErr != nil && !errors.Is(closeErr, net.ErrClosed) {
 			err = errors.Join(err, fmt.Errorf("smtp: close: %w", closeErr))
 		}
 	}()
-	// Cover the greeting as well as the SMTP exchange. Cancelling a context
+	// Cover the greeting as well as the SMTP exchange. Canceling a context
 	// without a deadline must also interrupt an already connected relay.
 	deadline, _ := ctx.Deadline()
 	if err := conn.SetDeadline(deadline); err != nil {

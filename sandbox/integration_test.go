@@ -284,9 +284,9 @@ func TestRealRunReportsTheServerExit(t *testing.T) {
 	if err := Run(t.Context(), "/bin/false", nil, nil); err == nil {
 		t.Fatal("a launcher that never reported its server was accepted")
 	}
-	cancelled, cancel := context.WithCancel(t.Context())
+	canceled, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := Run(cancelled, binary, nil, nil); err == nil {
+	if err := Run(canceled, binary, nil, nil); err == nil {
 		t.Fatal("Run started after its context ended")
 	}
 }

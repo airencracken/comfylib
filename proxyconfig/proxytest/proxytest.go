@@ -364,7 +364,7 @@ func runServer(t *testing.T, dir, binary string, args []string) {
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
 	t.Cleanup(func() {
-		// A server that already exited cannot be signalled; Wait below
+		// A server that already exited cannot be signaled; Wait below
 		// reports how it ended.
 		_ = cmd.Process.Signal(syscall.SIGTERM)
 		select {

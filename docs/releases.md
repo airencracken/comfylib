@@ -99,7 +99,7 @@ The navigation package validates local list URLs and preserves row anchors in de
 - Sizes use powers of 2 across Comfyware. `ui.Size` now formats binary units
   ("5 MiB", "2.5 GiB"), and the admin dashboard and backup status use it, so
   every size reads the same way ("2 KiB", not "2.0 KiB").
-- The release tooling no longer expects an Alpine licence file in Imvault,
+- The release tooling no longer expects an Alpine license file in Imvault,
   which dropped Alpine.
 
 ## 0.7.0
@@ -190,7 +190,7 @@ All exported Go names still compile. These behave differently:
 - Shared CSS no longer defines `--comfy-ink`, `--comfy-panel`, `--comfy-line` or
   `--invitation-*`. Apps that read them must use the new tokens.
 - Without a token mapping or palette, the dashboard uses the app's older
-  variables or neutral system colors instead of its fixed blue-grey palette.
+  variables or neutral system colors instead of its fixed blue-gray palette.
 - The dashboard no longer shows the raw backup error.
 - `password.Validate` errors have new text; code that matched the old string
   should use `errors.Is` with `ErrTooShort`, `ErrTooLong` or `ErrInvalid`.

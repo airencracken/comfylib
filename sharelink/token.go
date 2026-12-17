@@ -8,7 +8,7 @@ import (
 	"github.com/airencracken/comfylib/token"
 )
 
-// Scheme is an app's recognisable token prefix, such as "tds" for Tidings or
+// Scheme is an app's recognizable token prefix, such as "tds" for Tidings or
 // "shr" for Imvault's album links. Tokens look like
 // "<scheme>_<12 base36>_<32 base36>", the shape of token.NewPrefixed, so a
 // token carries about 165 bits of randomness in its secret part alone, and

@@ -69,7 +69,7 @@
 	}
 
 	function message(error) {
-		if (error && error.name === 'NotAllowedError') return 'The passkey request was cancelled or timed out.';
+		if (error && error.name === 'NotAllowedError') return 'The passkey request was canceled or timed out.';
 		if (error && error.name === 'InvalidStateError') return 'This passkey is already saved.';
 		return 'Something went wrong with the passkey. Try again.';
 	}

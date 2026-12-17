@@ -77,6 +77,6 @@ func TestCollectSnapshotAtomicityFailureAndCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if metrics, err = Collect(ctx, db, []Query{{SQL: "count"}}); err == nil || metrics != nil {
-		t.Fatal("cancelled query succeeded")
+		t.Fatal("canceled query succeeded")
 	}
 }

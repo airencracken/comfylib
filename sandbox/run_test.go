@@ -10,7 +10,7 @@ import (
 )
 
 // A server that has already exited when shutdown begins is not an error:
-// signalling it reports os.ErrProcessDone, and its exit arrives through done.
+// signaling it reports os.ErrProcessDone, and its exit arrives through done.
 func TestShutdownOfAnExitedServerIsClean(t *testing.T) {
 	cmd := exec.Command("true")
 	if err := cmd.Run(); err != nil {
@@ -21,7 +21,7 @@ func TestShutdownOfAnExitedServerIsClean(t *testing.T) {
 	done := make(chan error, 1)
 	done <- nil
 	// With done ready and ctx ended, select may take either branch; repeat so
-	// the signalling one is exercised.
+	// the signaling one is exercised.
 	for range 50 {
 		if err := waitForServer(ctx, cmd.Process, done); err != nil {
 			t.Fatalf("shutdown of an exited server = %v", err)

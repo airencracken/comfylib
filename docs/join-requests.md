@@ -122,7 +122,7 @@ credential lookups.
 ASCII case, and accepts only the modes the app offers.
 
 `Mode.AdmitsInvitations()` is true in `open`, `requests` and `invite-only`
-and false in `closed`; an app checks it before honouring an invitation code.
+and false in `closed`; an app checks it before honoring an invitation code.
 A valid invitation always makes an account at once and skips approval, in
 every mode that admits invitations, including Witmoot's Open with approval.
 `Mode.AcceptsRequests()` is true only in `requests`.

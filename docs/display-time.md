@@ -62,7 +62,7 @@ the same rules and are tested.
 
 Witmoot should replace `parseLocalTime` and `errLocalTime` in
 `internal/forum/local_time.go` with `ParseFuture`, keeping its
-`scheduleHorizon`. Two behaviours change: an unpadded hour such as
+`scheduleHorizon`. Two behaviors change: an unpadded hour such as
 `2026-12-24T8:00`, which `time.Parse` let through, is now refused, and an
 overlapping time is guaranteed to name the first occurrence. Polls and events
 are the only current callers; any app that adds scheduling should use it.

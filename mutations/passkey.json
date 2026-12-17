@@ -256,7 +256,7 @@
     "run": "^TestFormsNeedTheCSRFToken$"
   },
   {
-    "name": "passkey rate limit hook is honoured",
+    "name": "passkey rate limit hook is honored",
     "file": "passkey/signin.go",
     "before": "return h.config.Hooks.Allow == nil || h.config.Hooks.Allow(r)",
     "after": "return true",

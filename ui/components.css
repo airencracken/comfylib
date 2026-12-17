@@ -154,7 +154,7 @@ main:has(> .comfy-admin-dashboard) { box-sizing: border-box; display: block; wid
 .comfy-timezone-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 .comfy-timezone [hidden] { display: none !important; }
 /* Collage cover (ui.Collage). The newest tile leads at full height and the rest
-   stack beside it. Gaps take the panel colour so the tiles read as one cover.
+   stack beside it. Gaps take the panel color so the tiles read as one cover.
    Set --comfy-collage-ratio, or position the collage, from the app; add
    comfy-collage-host to the card so hovering it lifts the cover. */
 .comfy-collage { --comfy-collage-ratio: 4 / 3; --comfy-collage-gap: 3px; position: relative; display: grid; gap: var(--comfy-collage-gap); aspect-ratio: var(--comfy-collage-ratio); overflow: hidden; background: var(--comfy-raised); }

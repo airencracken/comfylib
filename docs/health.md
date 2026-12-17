@@ -90,4 +90,4 @@ Two differences an adopting app should know about:
   refuses the third (`len(via) >= 3`). The shared client follows three.
 - `comfy-doctor --probe` (`diagnostics.probeHealth`) deliberately follows no
   redirects at all, and a mutation test guards that. It is left as it is;
-  switching it to this client would be a behaviour change for operators.
+  switching it to this client would be a behavior change for operators.

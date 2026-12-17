@@ -257,17 +257,17 @@ func TestNetworkKey(t *testing.T) {
 	}
 }
 
-// Every address in one /64 shares a key, and neighbouring /64s never do.
+// Every address in one /64 shares a key, and neighboring /64s never do.
 func TestNetworkKeyIsStableWithinA64(t *testing.T) {
 	property := func(network [8]byte, a, b [8]byte, flip uint8) bool {
-		var first, second, neighbour [16]byte
+		var first, second, neighbor [16]byte
 		copy(first[:8], network[:])
 		copy(first[8:], a[:])
 		copy(second[:8], network[:])
 		copy(second[8:], b[:])
-		neighbour = first
-		neighbour[flip%8] ^= 1 << (flip / 8 % 8)
-		x, y, z := netip.AddrFrom16(first), netip.AddrFrom16(second), netip.AddrFrom16(neighbour)
+		neighbor = first
+		neighbor[flip%8] ^= 1 << (flip / 8 % 8)
+		x, y, z := netip.AddrFrom16(first), netip.AddrFrom16(second), netip.AddrFrom16(neighbor)
 		if x.Is4In6() || z.Is4In6() || y.Is4In6() {
 			return true // mapped addresses are keyed as IPv4 instead
 		}

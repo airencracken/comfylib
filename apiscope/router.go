@@ -169,7 +169,7 @@ func (rt *Router) unauthorized(w http.ResponseWriter, r *http.Request) {
 	}
 	if rt.Bearer.Presented(r) {
 		refusal.Code = "invalid_token"
-		refusal.Message = "That API key was not recognised. It may have been revoked or have expired."
+		refusal.Message = "That API key was not recognized. It may have been revoked or have expired."
 	}
 	rt.refuse(w, r, refusal)
 }

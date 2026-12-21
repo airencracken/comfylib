@@ -10,8 +10,9 @@ export async function act(locator, method, ...args) {
     for (let i = await openMenu.count()-1; i >= 0; i--) await openMenu.nth(i).click();
   }
   const ancestors = locator.locator('xpath=ancestor::details[not(@open)]');
-  for (let i = await ancestors.count() - 1; i >= 0; i--) {
-    await ancestors.nth(i).locator(':scope > summary').click();
+  // Outermost first: a closed section hides the summaries inside it.
+  for (let closed = await ancestors.count(); closed > 0; closed--) {
+    await ancestors.first().locator(':scope > summary').click();
   }
   return locator[method](...args);
 }

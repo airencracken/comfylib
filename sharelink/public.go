@@ -81,6 +81,12 @@ type Page struct {
 	// Times formats dates; the zero value uses UTC, which suits visitors
 	// whose timezone the app does not know.
 	Times displaytime.Formatter
+	// Origin is the app's public address, such as https://reader.example.
+	// When it is set, pages carry the tags chat apps read to preview a link:
+	// the title, source, summary and picture, never the note, the quotes,
+	// the sharer or the link itself. Blank, or anything that is not a bare
+	// http or https origin, leaves them out.
+	Origin string
 }
 
 type pageView struct {
@@ -90,6 +96,7 @@ type pageView struct {
 	Title       string
 	Message     string
 	Card        *cardView
+	Preview     *previewView
 }
 
 func (p Page) view(title string) pageView {
@@ -105,11 +112,11 @@ func (p Page) view(title string) pageView {
 	return v
 }
 
-var pageTemplate = template.Must(template.Must(cardTemplate.Clone()).New("page").Parse(`<!doctype html>` +
+var pageTemplate = template.Must(template.Must(cardTemplate.Clone()).New("page").Parse(previewMarkup + `<!doctype html>` +
 	`<html lang="{{.Lang}}" {{.Attrs}}><head><meta charset="utf-8">` +
 	`<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">` +
 	`<meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer">` +
-	`<title>{{.Title}}</title>{{range .Stylesheets}}<link rel="stylesheet" href="{{.}}">{{end}}</head>` +
+	`<title>{{.Title}}</title>{{template "preview" .Preview}}{{range .Stylesheets}}<link rel="stylesheet" href="{{.}}">{{end}}</head>` +
 	`<body class="comfy-share-page"><main class="comfy-share">` +
 	`{{with .Card}}{{template "card" .}}{{else}}<section class="comfy-share-card comfy-share-gone" aria-labelledby="comfy-share-title">` +
 	`<h1 id="comfy-share-title">{{.Title}}</h1><p>{{.Message}}</p></section>{{end}}` +
@@ -170,6 +177,7 @@ func WriteCard(w http.ResponseWriter, r *http.Request, page Page, card Card) err
 	cv := card.view(page.Times, 1)
 	v := page.view(cv.Title)
 	v.Card = &cv
+	v.Preview = cv.preview(page.Origin)
 	write(w, r, http.StatusOK, policy, v)
 	return nil
 }

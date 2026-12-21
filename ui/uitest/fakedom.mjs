@@ -32,7 +32,7 @@ export class Element {
 }
 
 // load runs a script from ui/ with the given storage and root data.
-export async function load(script, { stored = {}, blocked = false, rootData = {}, clipboard, build = () => {} } = {}) {
+export async function load(script, { stored = {}, blocked = false, rootData = {}, clipboard, share, build = () => {} } = {}) {
   const source = await readFile(new URL('../' + script, import.meta.url), 'utf8');
   const events = {}, windowEvents = {}, saved = { ...stored };
   const root = new Element('html'); Object.assign(root.dataset, rootData);
@@ -57,6 +57,6 @@ export async function load(script, { stored = {}, blocked = false, rootData = {}
     setItem(key, value) { if (blocked) throw new Error('blocked'); saved[key] = String(value); },
     removeItem(key) { if (blocked) throw new Error('blocked'); delete saved[key]; },
   };
-  vm.runInNewContext(source, { document, localStorage, navigator: { clipboard }, window: { addEventListener: (type, fn) => { windowEvents[type] = fn; } } });
+  vm.runInNewContext(source, { document, localStorage, navigator: { clipboard, share }, window: { addEventListener: (type, fn) => { windowEvents[type] = fn; } } });
   return { root, body, events, windowEvents, saved, document, all };
 }

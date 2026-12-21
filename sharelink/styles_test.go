@@ -58,5 +58,17 @@ func TestEveryShareClassIsStyled(t *testing.T) {
 	}
 }
 
+// An app's own button rule must not win over a revoke button's: red text on
+// the app's accent color is unreadable.
+func TestRevokeButtonsKeepTheirOwnColors(t *testing.T) {
+	data, err := fs.ReadFile(ui.Assets(), "components.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !regexp.MustCompile(`button\.comfy-share-revoke, button\.comfy-share-revoke:hover \{[^}]*background: var\(--comfy-raised\); color: var\(--comfy-danger\);`).Match(data) {
+		t.Error("revoke buttons leave their background or hover to the app")
+	}
+}
+
 // t0Formatter formats in UTC.
 var t0Formatter = displaytime.Formatter{}

@@ -35,6 +35,23 @@
       row.className = 'comfy-copy-row';
       input.parentNode.insertBefore(row, input);
       row.append(input, button, status);
+      // Phones, and some computers, can hand the link straight to a chat app.
+      if (typeof navigator.share === 'function') {
+        const share = document.createElement('button');
+        share.type = 'button';
+        share.className = 'comfy-copy';
+        share.textContent = 'Send…';
+        row.insertBefore(share, status);
+        share.addEventListener('click', async () => {
+          status.textContent = '';
+          try {
+            await navigator.share({ url: input.value });
+          } catch (error) {
+            // Closing the share sheet is a choice, not a failure.
+            if (error?.name !== 'AbortError') status.textContent = 'Could not open sharing here. Copy the link instead.';
+          }
+        });
+      }
       button.addEventListener('click', async () => {
         try {
           await navigator.clipboard.writeText(input.value);

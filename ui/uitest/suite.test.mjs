@@ -46,3 +46,23 @@ test('pages without one-time links get no buttons', async () => {
   p.events.DOMContentLoaded();
   assert.equal(p.document.querySelectorAll('.comfy-copy').length, 0);
 });
+
+test('a device that can share offers to send the link', async () => {
+  const sent = [];
+  let failure;
+  const p = await load('suite.js', { rootData: { comfyApp: 'witmoot' }, clipboard: {}, build: withLink,
+    share: async data => { if (failure) throw failure; sent.push(data); } });
+  p.events.DOMContentLoaded();
+  p.events['htmx:afterSwap']();
+  const buttons = p.document.querySelectorAll('.comfy-copy');
+  assert.deepEqual(buttons.map(button => button.textContent), ['Copy link', 'Send…']);
+  const status = buttons[1].parentNode.children.find(node => node.className === 'comfy-copy-status');
+  await buttons[1].listeners.click();
+  assert.deepEqual(JSON.parse(JSON.stringify(sent)), [{ url: 'https://family.example/join/secret' }]);
+  failure = Object.assign(new Error('closed'), { name: 'AbortError' });
+  await buttons[1].listeners.click();
+  assert.equal(status.textContent, '');
+  failure = Object.assign(new Error('refused'), { name: 'NotAllowedError' });
+  await buttons[1].listeners.click();
+  assert.match(status.textContent, /Copy the link instead/);
+});

@@ -454,5 +454,37 @@
     "after": "if status := 200; status >= 400 {",
     "package": "./sharelink/sharelinktest",
     "run": "^TestCheckRevokeAllCatchesBadRoutes$"
+  },
+  {
+    "name": "sharelink previews need a bare origin",
+    "file": "sharelink/preview.go",
+    "before": " || origin != u.Scheme+\"://\"+u.Host",
+    "after": "",
+    "package": "./sharelink",
+    "run": "^TestLinkPreviewNeedsABareOrigin$"
+  },
+  {
+    "name": "sharelink previews leave out pictures on other sites",
+    "file": "sharelink/preview.go",
+    "before": "if strings.HasPrefix(c.ImageURL, \"/\") {",
+    "after": "if c.ImageURL != \"\" {",
+    "package": "./sharelink",
+    "run": "^TestLinkPreviewCarriesOnlyTheStory$"
+  },
+  {
+    "name": "sharelink previews cut long summaries",
+    "file": "sharelink/preview.go",
+    "before": "const maxPreview = 200",
+    "after": "const maxPreview = 20000",
+    "package": "./sharelink",
+    "run": "^TestLinkPreviewCarriesOnlyTheStory$"
+  },
+  {
+    "name": "sharelink full stories link the original at the end",
+    "file": "sharelink/card.go",
+    "before": "{{if and .Body .ActionURL}}",
+    "after": "{{if and .Body .Quotes}}",
+    "package": "./sharelink",
+    "run": "^TestFullStoryEndsWithTheOriginal$"
   }
 ]

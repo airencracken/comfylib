@@ -84,6 +84,12 @@ The public page's Content-Security-Policy is strict:
 default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 ```
 
+With `Page.Origin` set to the app's public address, a working link's page also
+carries the tags chat apps read to preview it: the title, source, the start of
+the summary, and the picture when the app serves it. The note, the quotes, the
+sharer and the link itself stay out, and a link that does not work has no
+preview.
+
 It allows no script, ever. If the body needs more, such as images the app
 proxies from another origin, the card lists `Allow` entries, and only that
 response's policy is widened through `csp.Policy.With`:
@@ -224,14 +230,15 @@ panel := sharelink.CopyPanel(publicURL + "/share/" + created.Token)
 
 The token is shown once in that panel and never stored. `suite.js` from
 `ui.Assets()` adds a **Copy link** button to the panel's read-only field;
-without JavaScript the member copies it by hand. It needs no CSP change.
+without JavaScript the member copies it by hand. Where the browser has a share
+sheet, it also adds **Send…**. It needs no CSP change.
 
 ### 4. The public route
 
 ```go
 mux.Handle("GET /share/{token}", sharelink.Public{
 	Links: links,
-	Page:  sharelink.Page{Stylesheets: []string{"/static/app.css", "/static/comfyware/components.css"}, Palette: sitePalette},
+	Page:  sharelink.Page{Stylesheets: []string{"/static/app.css", "/static/comfyware/components.css"}, Palette: sitePalette, Origin: "https://reader.example"},
 	Card: func(ctx context.Context, l sharelink.Link) (sharelink.Card, error) {
 		story, err := store.Entry(ctx, l.Item.ID)
 		if errors.Is(err, store.ErrNotFound) {

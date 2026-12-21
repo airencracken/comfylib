@@ -195,7 +195,8 @@ func paragraphs(text string, limit int) []string {
 
 var cardTemplate = template.Must(template.New("card").Parse(cardMarkup))
 
-const cardMarkup = `{{define "heading"}}{{if eq .Heading 1}}<h1 id="comfy-share-title" dir="auto">{{.Title}}</h1>{{else}}<h2 id="comfy-share-title" dir="auto">{{.Title}}</h2>{{end}}{{end}}` +
+const cardMarkup = `{{define "rel"}}{{if .External}} rel="noopener noreferrer"{{end}}{{end}}` +
+	`{{define "heading"}}{{if eq .Heading 1}}<h1 id="comfy-share-title" dir="auto">{{.Title}}</h1>{{else}}<h2 id="comfy-share-title" dir="auto">{{.Title}}</h2>{{end}}{{end}}` +
 	`{{define "subheading"}}{{if eq .Heading 1}}<h2 id="comfy-share-quotes">{{.QuotesLabel}}</h2>{{else}}<h3 id="comfy-share-quotes">{{.QuotesLabel}}</h3>{{end}}{{end}}` +
 	`<article class="comfy-share-card{{if .Body}} comfy-share-full{{end}}" aria-labelledby="comfy-share-title">` +
 	`<header class="comfy-share-header">` +
@@ -204,12 +205,12 @@ const cardMarkup = `{{define "heading"}}{{if eq .Heading 1}}<h1 id="comfy-share-
 	`{{if .Source}}<p class="comfy-share-source" dir="auto">{{.Source}}</p>{{end}}` +
 	`{{template "heading" .}}` +
 	`{{if .Date}}<p class="comfy-share-date"><time datetime="{{.DateISO}}">{{.Date}}</time></p>{{end}}` +
-	`{{if .ActionURL}}<p class="comfy-share-action"><a class="comfy-share-button" href="{{.ActionURL}}"{{if .External}} rel="noopener noreferrer"{{end}}>{{.ActionLabel}}</a></p>{{end}}` +
+	`{{if .ActionURL}}<p class="comfy-share-action"><a class="comfy-share-button" href="{{.ActionURL}}"{{template "rel" .}}>{{.ActionLabel}}</a></p>{{end}}` +
 	`</div></header>` +
 	`{{if .Note}}<figure class="comfy-share-note"><blockquote>{{range .Note}}<p dir="auto">{{.}}</p>{{end}}</blockquote><figcaption>Note from <bdi>{{.Sharer}}</bdi></figcaption></figure>{{end}}` +
 	`{{if .Quotes}}<section class="comfy-share-quotes" aria-labelledby="comfy-share-quotes">{{template "subheading" .}}<ul>{{range .Quotes}}<li><blockquote><p dir="auto">{{.}}</p></blockquote></li>{{end}}</ul></section>{{end}}` +
 	`{{if .Body}}<div class="comfy-share-body">{{.Body}}</div>{{else if .Summary}}<div class="comfy-share-summary">{{range .Summary}}<p dir="auto">{{.}}</p>{{end}}</div>{{end}}` +
-	`<footer class="comfy-share-meta"><p>Shared by <bdi>{{.Sharer}}</bdi>.{{if .Expires}} This link works until <time datetime="{{.ExpiresISO}}">{{.Expires}}</time>.{{end}}</p></footer>` +
+	`<footer class="comfy-share-meta"><p>Shared by <bdi>{{.Sharer}}</bdi>.{{if .Expires}} This link works until <time datetime="{{.ExpiresISO}}">{{.Expires}}</time>.{{end}}</p>{{if and .Body .ActionURL}}<p><a href="{{.ActionURL}}"{{template "rel" .}}>{{.ActionLabel}}</a></p>{{end}}</footer>` +
 	`</article>`
 
 // HTML renders the card to embed in an app page, such as a preview on the

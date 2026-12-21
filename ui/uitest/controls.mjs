@@ -65,6 +65,7 @@ export async function checkSuiteControls(page, { javascript = true, density = fa
       await page.locator('[data-density-choice="comfortable"]').click();
     }
   }
+  if (await page.locator('header .comfy-nav-links').count()) await checkPhoneHeader(page, { javascript });
   await checkPaletteTypography(page);
 }
 
@@ -95,4 +96,37 @@ export async function checkPaletteTypography(page) {
     }
   });
   if (result) throw new Error(`Color choices changed typography: ${result.palette} ${result.theme}`);
+}
+
+// A phone header is one row of name and menus over one row of links.
+export async function checkPhoneHeader(page, { width = 390, tallest = 124, javascript = true } = {}) {
+  const expect = (value, message) => { if (!value) throw new Error(message); };
+  const before = page.viewportSize();
+  await page.setViewportSize({ width, height: 844 });
+  await page.reload();
+  const seen = await page.evaluate(() => {
+    const box = node => node.getBoundingClientRect();
+    const row = document.querySelector('header .comfy-nav-links');
+    const header = row.closest('header');
+    const links = [...row.querySelectorAll(':scope > a')].map(box);
+    const controls = [...header.querySelectorAll('.brand, .comfy-menu > summary, [data-comfy-jump]')].map(box).filter(b => b.width);
+    const current = row.querySelector('[aria-current]');
+    const middle = b => b.top + b.height / 2;
+    return {
+      height: box(header).height,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      linkRows: new Set(links.map(b => Math.round(middle(b)))).size,
+      shortest: Math.min(...links.map(b => b.height), ...controls.slice(1).map(b => b.height)),
+      controlsShareRow: controls.every(b => Math.abs(middle(b) - middle(controls[0])) < 4),
+      currentVisible: !current || (box(current).left >= box(row).left - 1 && box(current).right <= box(row).right + 1),
+    };
+  });
+  expect(seen.height <= tallest, `The phone header is ${seen.height}px tall`);
+  expect(seen.overflow <= 0, 'The phone header does not widen the page');
+  expect(seen.linkRows === 1, 'Header links stay in one row');
+  expect(seen.controlsShareRow, 'The name and menus share a row');
+  expect(seen.shortest >= 43.5, 'Header links and menus are easy to tap');
+  if (javascript) expect(seen.currentVisible, 'The current page is in view');
+  if (before) await page.setViewportSize(before);
+  await page.reload();
 }

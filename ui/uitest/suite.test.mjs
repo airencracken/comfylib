@@ -66,3 +66,23 @@ test('a device that can share offers to send the link', async () => {
   await buttons[1].listeners.click();
   assert.match(status.textContent, /Copy the link instead/);
 });
+
+const swipeRow = (scrollWidth, current) => {
+  const row = new Element('div', { className: 'comfy-nav-links', scrollLeft: 0, scrollWidth, clientWidth: 350 });
+  row.getBoundingClientRect = () => ({ left: 20, width: 350 });
+  row.querySelector = selector => selector === '[aria-current]' ? current : null;
+  return row;
+};
+const link = left => ({ getBoundingClientRect: () => ({ left, width: 50 }) });
+
+test('a swiped header row starts at the current page', async () => {
+  for (const [row, want] of [
+    [swipeRow(700, link(520)), 350], // 520 - 20 - (350 - 50) / 2
+    [swipeRow(350, link(520)), 0], // everything fits
+    [swipeRow(700, null), 0], // no current page
+  ]) {
+    const p = await load('suite.js', { rootData: { comfyApp: 'witmoot' }, build: body => body.append(row) });
+    p.events.DOMContentLoaded();
+    assert.equal(row.scrollLeft, want);
+  }
+});

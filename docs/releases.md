@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.20.0
+
+- App headers fit phones. Wrap the page links in `comfy-nav-links` and, up to 760px wide, the name and menus share one row while the links become a second row to swipe. See [phone headers](suite.md#phone-headers).
+- Share pages read like articles, with a wide picture, a link to the original at the end of a full story and a readable **Revoke** button. With `sharelink.Page.Origin` set, chat apps show a preview card with the title, summary and picture. The card never includes the sharer's name, note, quotes or link token.
+- On devices that can share, one-time links also offer **Send…** beside **Copy link**.
+
 ## 0.19.0
 
 - Jump to opens with Ctrl K or Command K. It includes the current app's navigation and search. With an Apps menu, the reader can choose which connected app receives a search or type `@` to find shortcuts such as playlists and unread discussions. Typing stays local.

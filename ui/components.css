@@ -347,3 +347,36 @@ dialog.comfy-jump input {
   dialog.comfy-jump input { flex-basis: 100%; }
   .comfy-jump > div:first-child button:last-child { margin-left: auto; }
 }
+
+/* App headers. Wrap the page links in .comfy-nav-links, inside the header's
+   nav, and leave the Apps menu, Jump to and Account beside it. The wrapper
+   changes nothing on a wide screen. On a phone the name and the menus share
+   one row and the links become a second row to swipe. */
+.comfy-nav-links { display: contents; }
+@media(max-width: 760px) {
+  :has(> nav > .comfy-nav-links) { display: flex; flex-flow: row wrap; align-items: center; justify-content: flex-start; gap: .25rem .5rem; min-height: 0; padding: .5rem 1.25rem .25rem; }
+  :is(header, .site-header) nav:has(> .comfy-nav-links) { display: contents; }
+  :has(> nav > .comfy-nav-links) > .brand { flex: 1 1 0; min-width: 0; gap: .5rem; font-size: 1.15rem; line-height: 1.15; overflow-wrap: anywhere; }
+  :has(> nav > .comfy-nav-links) > .brand small { display: none; }
+  :has(> nav > .comfy-nav-links) > .brand > span:not(.brand-mark) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; min-width: 0; overflow: hidden; }
+  :has(> nav > .comfy-nav-links) > .brand :is(img, .brand-mark) { flex: none; width: 2.25rem; height: 2.25rem; padding: 0; font-size: 1.6rem; object-fit: contain; }
+  :is(header, .site-header) .comfy-nav-links { order: 1; flex: 0 0 100%; min-width: 0; display: flex; align-items: center; gap: 1.1rem; padding-inline-end: 2rem; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; white-space: nowrap; font-size: .9rem; -webkit-mask-image: linear-gradient(to right, currentColor calc(100% - 2rem), transparent); mask-image: linear-gradient(to right, currentColor calc(100% - 2rem), transparent); }
+  :is(header, .site-header) .comfy-nav-links > a { flex: none; display: inline-flex; align-items: center; min-height: 44px; }
+  .comfy-nav-links > a:focus-visible { outline-offset: -3px; }
+  :is(header, .site-header) nav:has(> .comfy-nav-links) :is([data-comfy-jump], .comfy-menu > summary) { padding-inline: .6rem; font-size: .9rem; }
+}
+/* An Apps menu leaves less room for the name. The menus drop their arrows and
+   Jump to becomes a magnifying glass; its words stay as its accessible name,
+   and return in forced colors. The narrowest phones show only the picture. */
+@media(max-width: 480px) {
+  :is(header, .site-header):has(.comfy-nav-links) .brand:has(+ nav > .comfy-apps) { font-size: 1rem; }
+  :is(header, .site-header) nav:has(> .comfy-nav-links):has(> .comfy-apps) > .comfy-menu > summary::after { display: none; }
+}
+@media(max-width: 480px) and (forced-colors: none) {
+  :is(header, .site-header) nav:has(> .comfy-nav-links):has(> .comfy-apps) > [data-comfy-jump]:not([hidden]) { position: relative; width: 44px; padding: 0; font-size: 0; }
+  :is(header, .site-header) nav:has(> .comfy-apps) > .comfy-nav-links ~ [data-comfy-jump]::before { content: ''; position: absolute; left: 12px; top: 12px; width: 13px; height: 13px; box-sizing: border-box; border: 2px solid; border-radius: 50%; }
+  :is(header, .site-header) nav:has(> .comfy-apps) > .comfy-nav-links ~ [data-comfy-jump]::after { content: ''; position: absolute; left: 22px; top: 25px; width: 8px; height: 2px; background: currentColor; transform: rotate(45deg); }
+}
+@media(max-width: 370px) {
+  :is(header, .site-header):has(.comfy-nav-links) .brand:has(+ nav > .comfy-apps) > span:not(.brand-mark) { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); white-space: nowrap; }
+}

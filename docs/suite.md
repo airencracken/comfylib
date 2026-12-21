@@ -35,6 +35,31 @@ and omit the search label and limit. Add `data-comfy-destinations="Library"`
 to a navigation element to include its local links. Duplicate destinations
 are listed once. Keep the ordinary links available without JavaScript.
 
+## Phone headers
+
+Wrap the header's page links in one element. Leave the Apps menu, **Jump to**
+and Account beside it, as direct children of the same `nav`.
+
+```html
+<header><a class="brand" href="/"><img src="/static/mark.png" alt=""><span>Folkweave</span></a>
+<nav aria-label="Main">
+  <details class="comfy-menu comfy-apps">…</details>
+  <div class="comfy-nav-links"><a href="/" aria-current="page">Timeline</a> <a href="/search">Search</a></div>
+  <button type="button" hidden data-comfy-jump="/search" …>Jump to</button>
+  <details class="comfy-menu comfy-account">…</details>
+</nav></header>
+```
+
+The wrapper has no effect above 760px. Below it, the name and menus share one
+row and the links become a second row to swipe, starting at the current page.
+Put the name in a `span` so a long one stops at two lines.
+With an Apps menu, **Jump to** shows a magnifying glass on small phones, and
+phones up to 370px wide show the picture without the name.
+It works without JavaScript, apart from that starting position. A wrapped link
+is no longer a direct child of the `nav`, so use descendant selectors in app
+styles. Signed-out headers without the wrapper are left alone. In browser
+tests, `checkSuiteControls` measures the header at phone width.
+
 ## Serving embedded assets
 
 Mount the public files under a GET route with the prefix stripped.

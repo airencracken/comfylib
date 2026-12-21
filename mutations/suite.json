@@ -142,5 +142,21 @@
     "after": "  --comfy-danger: light-dark(#965639, #dbaa85);\n  --comfy-heading-font: serif;",
     "package": "./ui",
     "run": "^TestPalettesChangeOnlyColors$"
+  },
+  {
+    "name": "wide screens ignore the header link wrapper",
+    "file": "ui/components.css",
+    "before": ".comfy-nav-links { display: contents; }",
+    "after": ".comfy-nav-links { display: block; }",
+    "package": "./ui",
+    "run": "^TestPhoneHeaderStylesAreScoped$"
+  },
+  {
+    "name": "phone header rules need the wrapper",
+    "file": "ui/components.css",
+    "before": "  :has(> nav > .comfy-nav-links) > .brand small {",
+    "after": "  header > .brand small {",
+    "package": "./ui",
+    "run": "^TestPhoneHeaderStylesAreScoped$"
   }
 ]

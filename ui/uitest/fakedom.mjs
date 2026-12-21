@@ -48,6 +48,7 @@ export async function load(script, { stored = {}, blocked = false, rootData = {}
       if (selector === '[data-palette-select]') return nodes.filter(node => 'paletteSelect' in node.dataset);
       if (selector === '[data-theme-select]') return nodes.filter(node => 'themeSelect' in node.dataset);
       if (selector === 'input[data-comfy-copy]:not([data-comfy-copy-ready])') return nodes.filter(node => node.tagName === 'input' && 'comfyCopy' in node.dataset && !node.dataset.comfyCopyReady);
+      if (selector === '.comfy-nav-links') return nodes.filter(node => node.className === 'comfy-nav-links');
       if (selector === '.comfy-copy') return nodes.filter(node => node.className === 'comfy-copy');
       return [];
     },

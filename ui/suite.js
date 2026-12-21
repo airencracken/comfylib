@@ -303,7 +303,15 @@
     trigger.append(hint);
     trigger.addEventListener('click', () => openJump(trigger));
   };
-  const refresh = () => { applyDensity(root.dataset.density); enhanceCopy(); enableJump(); };
+  // On a phone the header's links are one row to swipe. Start it at the page
+  // the reader is on.
+  const showCurrentLink = () => document.querySelectorAll('.comfy-nav-links').forEach(row => {
+    const current = row.querySelector('[aria-current]');
+    if (!current || row.scrollWidth <= row.clientWidth) return;
+    const box = row.getBoundingClientRect(), link = current.getBoundingClientRect();
+    row.scrollLeft += link.left - box.left - (box.width - link.width) / 2;
+  });
+  const refresh = () => { applyDensity(root.dataset.density); enhanceCopy(); enableJump(); showCurrentLink(); };
   applyDensity(storage.get(densityKey));
 
   document.addEventListener('click', event => {

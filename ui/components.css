@@ -288,6 +288,23 @@ button.comfy-share-revoke:hover { text-decoration: underline; }
 @media(max-width: 30rem) { .comfy-join-actions, .comfy-join-decide { flex-direction: column; } .comfy-join-actions button, .comfy-join-decide button { width: 100%; } }
 @media(forced-colors: active) { .comfy-join-badge { border: 1px solid CanvasText; } }
 
+/* Approving a connection from another Comfyware app. */
+.comfy-connect-page { margin: 0; background: var(--comfy-surface); color: var(--comfy-text); font: var(--comfy-text-base)/1.6 var(--comfy-font); color-scheme: light dark; }
+.comfy-connect { box-sizing: border-box; display: grid; gap: var(--comfy-space-3); max-width: 34rem; margin: clamp(1rem, 8vh, 5rem) auto; padding: clamp(1rem, 4vw, 2rem); border: 1px solid var(--comfy-border); border-radius: var(--comfy-radius); background: var(--comfy-raised); min-width: 0; overflow-wrap: anywhere; }
+.comfy-connect :where(h1, h2, p, ul) { margin: 0; }
+.comfy-connect h1 { font: var(--comfy-heading-weight) var(--comfy-text-xl)/1.25 var(--comfy-heading-font); }
+.comfy-connect h2 { font: 650 var(--comfy-text-base)/1.4 var(--comfy-font); }
+.comfy-connect ul { padding-inline-start: 1.25rem; }
+.comfy-connect-lead strong { unicode-bidi: isolate; }
+.comfy-connect-hint { color: var(--comfy-muted); font-size: var(--comfy-text-sm); }
+.comfy-connect-notice { padding-inline-start: var(--comfy-space-2); border-inline-start: 4px solid var(--comfy-accent); }
+.comfy-connect-problem { padding-inline-start: var(--comfy-space-2); border-inline-start: 4px solid var(--comfy-danger); font-weight: 650; }
+.comfy-connect form { display: grid; gap: var(--comfy-space-2); margin: 0; }
+.comfy-connect label { font-weight: 650; }
+.comfy-connect input[type="password"] { box-sizing: border-box; width: 100%; min-height: 44px; font: inherit; }
+.comfy-connect-actions { display: flex; flex-wrap: wrap; gap: var(--comfy-space-2); }
+.comfy-connect-actions button { min-height: 44px; min-width: 7rem; }
+
 /* Quick navigation is opt-in and uses the active app's palette. */
 @media(min-width: 960px) {
   header.site-header nav:has(> [data-comfy-jump]:not([hidden])) { gap: .875rem; }

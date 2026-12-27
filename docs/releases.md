@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.21.0 (unreleased)
+
+- `connect` lets a member give Overlook read-only access to another app with one approval, instead of copying a key. The app asks for the member's password and hands the browser a code that works once; the servers trade it for the key. `connecttest` checks an app's side. See [connecting apps](connect.md).
+
 ## 0.20.0
 
 - App headers fit phones. Wrap the page links in `comfy-nav-links` and, up to 760px wide, the name and menus share one row while the links become a second row to swipe. See [phone headers](suite.md#phone-headers).

@@ -1,0 +1,151 @@
+package connect // import "github.com/airencracken/comfylib/connect"
+
+const (
+	Path = "/connect"
+
+	AboutPath = Path + "/about"
+
+	TokenPath = Path + "/token"
+
+	EndPath = Path + "/end"
+
+	ReturnPath = Path + "/return"
+
+	Version = 1
+
+	CodeLifetime = 2 * time.Minute
+
+	FlowLifetime = 15 * time.Minute
+)
+
+const Denied = "access_denied"
+
+var (
+	ErrFlow = errors.New("connect: no such connection was started")
+
+	ErrDenied = errors.New("connect: the member said no")
+
+	ErrUnavailable = errors.New("connect: the app could not be reached")
+
+	ErrUnsupported = errors.New("connect: that address is not an app that can connect")
+
+	ErrBusy = errors.New("connect: too many connections are waiting")
+)
+
+var ErrConfig = errors.New("connect: incomplete configuration")
+
+var ErrRequest = errors.New("connect: malformed connection request")
+
+func Label(request Request) string
+
+func Origin(raw string) (string, error)
+
+type Access struct{ Username, Key string }
+
+type Client struct {
+	HTTP *http.Client
+}
+
+func (c Client) About(ctx context.Context, base string) (string, error)
+
+func (c Client) End(ctx context.Context, base, key string) error
+
+func (c Client) Exchange(ctx context.Context, flow Flow, code string) (Access, error)
+
+type Config struct {
+	App string
+
+	Scopes []apiscope.Scope
+
+	Member func(*http.Request) (Member, bool)
+
+	CSRF      func(*http.Request) (name, value string)
+	CheckCSRF func(*http.Request) bool
+
+	Prompt func(*http.Request, Member) (Prompt, error)
+
+	Confirm func(r *http.Request, m Member, password string) error
+
+	Mint func(ctx context.Context, member int64, label string) (username, key string, err error)
+
+	End func(ctx context.Context, key string) error
+
+	SignIn string
+
+	Cookie string
+
+	Secure func(*http.Request) bool
+
+	Page Page
+
+	Log *slog.Logger
+
+	Now func() time.Time
+}
+
+type Flow struct {
+	App string
+
+	Base, From string
+	// contains filtered or unexported fields
+}
+
+type Flows struct {
+	Now func() time.Time
+	// contains filtered or unexported fields
+}
+
+func (f *Flows) Begin(owner, reader, app, base, from string) (string, error)
+
+func (f *Flows) Return(owner string, query url.Values) (Flow, string, error)
+
+type Member struct {
+	ID   int64
+	Name string
+}
+
+type Page struct {
+	Stylesheets []string
+
+	Palette func(*http.Request) ui.Palette
+
+	Theme func(*http.Request) string
+}
+
+type Problem string
+
+func (p Problem) Error() string
+
+type Prompt struct {
+	Password bool
+
+	Notice string
+
+	Blocked, LinkURL, LinkLabel string
+}
+
+type Provider struct {
+	// contains filtered or unexported fields
+}
+
+func NewProvider(cfg Config) (*Provider, error)
+
+func (p *Provider) AfterSignIn(r *http.Request, fallback string) string
+
+func (p *Provider) Handles(r *http.Request) bool
+
+func (p *Provider) ServeHTTP(w http.ResponseWriter, r *http.Request)
+
+type Request struct {
+	Reader string
+
+	From string
+
+	State string
+
+	Challenge string
+}
+
+func ParseRequest(values url.Values) (Request, error)
+
+func (q Request) Values() url.Values

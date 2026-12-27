@@ -1,0 +1,146 @@
+[
+  {
+    "name": "connect codes expire",
+    "file": "connect/provider.go",
+    "before": "return a, ok && p.cfg.Now().Before(a.expires)",
+    "after": "return a, ok",
+    "package": "./connect",
+    "run": "^TestCodesWorkOnceForTheRightHolder$"
+  },
+  {
+    "name": "connect codes work once",
+    "file": "connect/provider.go",
+    "before": "\ta, ok := p.codes[digest]\n\tdelete(p.codes, digest)\n",
+    "after": "\ta, ok := p.codes[digest]\n",
+    "package": "./connect",
+    "run": "^TestConcurrentTradesMakeOneKey$"
+  },
+  {
+    "name": "connect trade checks the verifier",
+    "file": "connect/provider.go",
+    "before": "subtle.ConstantTimeCompare([]byte(challenge(body.Verifier)), []byte(a.request.Challenge)) != 1",
+    "after": "subtle.ConstantTimeCompare([]byte(a.request.Challenge), []byte(a.request.Challenge)) != 1",
+    "package": "./connect",
+    "run": "^TestCodesWorkOnceForTheRightHolder$"
+  },
+  {
+    "name": "connect trade checks the reader's address",
+    "file": "connect/provider.go",
+    "before": "!ok || body.From != a.request.From ||",
+    "after": "!ok ||",
+    "package": "./connect",
+    "run": "^TestCodesWorkOnceForTheRightHolder$"
+  },
+  {
+    "name": "connect approval checks the form token",
+    "file": "connect/provider.go",
+    "before": "if !p.cfg.CheckCSRF(r) {",
+    "after": "if false {",
+    "package": "./connect",
+    "run": "^TestApprovalNeedsMemberTokenAndConfirmation$"
+  },
+  {
+    "name": "connect approval needs a member",
+    "file": "connect/provider.go",
+    "before": "\tmember, ok := p.cfg.Member(r)\n\tif !ok {\n\t\tp.remember",
+    "after": "\tmember, ok := p.cfg.Member(r)\n\tif !ok && member.ID != 0 {\n\t\tp.remember",
+    "package": "./connect",
+    "run": "^TestApprovalNeedsMemberTokenAndConfirmation$"
+  },
+  {
+    "name": "connect approval confirms the member",
+    "file": "connect/provider.go",
+    "before": "\t\terr = p.cfg.Confirm(r, m, r.PostForm.Get(fieldPassword))",
+    "after": "\t\t_ = p.cfg.Confirm(r, m, r.PostForm.Get(fieldPassword))",
+    "package": "./connect",
+    "run": "^TestApprovalNeedsMemberTokenAndConfirmation$"
+  },
+  {
+    "name": "connect a blocked member cannot approve",
+    "file": "connect/provider.go",
+    "before": "if err == nil && prompt.Blocked != \"\" {",
+    "after": "if err != nil && prompt.Blocked != \"\" {",
+    "package": "./connect",
+    "run": "^TestApprovalNeedsMemberTokenAndConfirmation$"
+  },
+  {
+    "name": "connect waiting codes are bounded",
+    "file": "connect/provider.go",
+    "before": "if len(p.codes) >= maxCodes {",
+    "after": "if len(p.codes) > maxCodes {",
+    "package": "./connect",
+    "run": "^TestWaitingCodesAreBounded$"
+  },
+  {
+    "name": "connect sign-in returns only to a valid request",
+    "file": "connect/provider.go",
+    "before": "\trequest, err := ParseRequest(values)\n\tif err != nil {\n\t\treturn fallback\n\t}",
+    "after": "\trequest, _ := ParseRequest(values)",
+    "package": "./connect",
+    "run": "^TestSignInReturnsToTheApprovalPage$"
+  },
+  {
+    "name": "connect addresses must be private in transit",
+    "file": "connect/protocol.go",
+    "before": "!plainHost(u.Hostname()) || !validPort(u) || !trustworthy(u) {",
+    "after": "!plainHost(u.Hostname()) || !validPort(u) {",
+    "package": "./connect",
+    "run": "^TestMalformedRequestsNeverRedirect$"
+  },
+  {
+    "name": "connect a reader is an origin",
+    "file": "connect/protocol.go",
+    "before": "if err != nil || u.Path != \"\" {",
+    "after": "if err != nil {",
+    "package": "./connect",
+    "run": "^TestMalformedRequestsNeverRedirect$"
+  },
+  {
+    "name": "connect request fields appear once",
+    "file": "connect/protocol.go",
+    "before": "if len(values[name]) != 1 {",
+    "after": "if len(values[name]) == 0 {",
+    "package": "./connect",
+    "run": "^TestMalformedRequestsNeverRedirect$"
+  },
+  {
+    "name": "connect a return belongs to who started it",
+    "file": "connect/client.go",
+    "before": "if !ok || !token.Equal(flow.owner, owner) {",
+    "after": "if !ok {",
+    "package": "./connect",
+    "run": "^TestFlowsBelongToWhoStartedThem$"
+  },
+  {
+    "name": "connect a flow works once",
+    "file": "connect/client.go",
+    "before": "\tdelete(f.flows, digest)\n\tswitch {",
+    "after": "\tswitch {",
+    "package": "./connect",
+    "run": "^TestFlowsBelongToWhoStartedThem$"
+  },
+  {
+    "name": "connect a flow expires",
+    "file": "connect/client.go",
+    "before": "case !f.now().Before(flow.expires):",
+    "after": "case flow.expires.IsZero():",
+    "package": "./connect",
+    "run": "^TestFlowsBelongToWhoStartedThem$"
+  },
+  {
+    "name": "connect a key comes from the app asked",
+    "file": "connect/client.go",
+    "before": "reply.App != flow.App || ",
+    "after": "",
+    "package": "./connect",
+    "run": "^TestClientRefusesUnusableReplies$"
+  },
+  {
+    "name": "connect the client follows no redirects",
+    "file": "connect/client.go",
+    "before": "return http.ErrUseLastResponse }}",
+    "after": "return nil }}",
+    "package": "./connect",
+    "run": "^TestClientRefusesUnusableReplies$"
+  }
+]

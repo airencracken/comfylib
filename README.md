@@ -21,6 +21,8 @@ Build with Go 1.26.12 or later on 1.26, or Go 1.27.5 or later on 1.27.
 | [`autobackup`](autobackup) | Schedules compressed private snapshots with bounded retention. |
 | [`brandimage`](brandimage) | Bounds uploaded PNG, JPEG and GIF branding images and converts them to PNG. |
 | [`clientip`](clientip) | Finds the client address and scheme behind trusted proxies. |
+| [`connect`](connect) | One approval gives Overlook read-only access to a member's account in another app: the approval page, one-time codes and the servers' exchange. See [connecting apps](docs/connect.md). |
+| [`connect/connecttest`](connect/connecttest) | A contract check for an app that serves `connect`. |
 | [`csp`](csp) | Builds a Content-Security-Policy per response by safely adding a source to a strict base policy. See [Content Security Policy](docs/csp.md). |
 | [`diagnostics`](diagnostics) | Checks service settings, public URL and last recorded verified backup. |
 | [`displaytime`](displaytime) | Validates and formats saved account timezones, and reads `datetime-local` form values in them. See [display time](docs/display-time.md). |

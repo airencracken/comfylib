@@ -1,0 +1,19 @@
+package connecttest // import "github.com/airencracken/comfylib/connect/connecttest"
+
+const Reader = "https://home.example.org"
+
+func Check(t *testing.T, app App)
+
+type App struct {
+	ID string
+
+	URL string
+
+	Member *http.Client
+
+	Username, Password string
+
+	ReadPath string
+
+	SignIn string
+}

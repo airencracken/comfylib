@@ -117,6 +117,10 @@ func (f *Flows) Return(owner string, query url.Values) (Flow, string, error) {
 	switch {
 	case !f.now().Before(flow.expires):
 		return Flow{}, "", ErrFlow
+	case len(query["iss"]) != 1 || query.Get("iss") != origin(flow.Base):
+		// The member approved at another address than the app was asked at:
+		// its server could spend the code and verifier there itself.
+		return Flow{}, "", ErrFlow
 	case query.Get("error") == Denied:
 		return flow, "", ErrDenied
 	case len(query["code"]) != 1 || !secret(code):
@@ -125,7 +129,18 @@ func (f *Flows) Return(owner string, query url.Values) (Flow, string, error) {
 	return flow, code, nil
 }
 
-// Client talks to apps, server to server. It uses no proxy, follows no
+// origin is the scheme and host of an address Begin has checked.
+func origin(base string) string {
+	u, err := url.Parse(base)
+	if err != nil {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
+}
+
+// Client talks to apps, server to server. Every base address must come from
+// whoever runs the reader, never from an ordinary member: apps often live on
+// private addresses, so the client does not refuse those. It uses no proxy, follows no
 // redirects and bounds every reply. The zero value is ready.
 type Client struct {
 	// HTTP replaces the client in tests.

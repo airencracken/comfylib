@@ -6,7 +6,9 @@
 2. The app shows who is asking and what they will be able to read, and asks for the member's password under the same rule as making a key by hand. **Allow** sends the browser back with a code that works once, for two minutes.
 3. Overlook's server trades the code and its verifier for a read-only key. The key never reaches a browser, an address or a log.
 
-It is the OAuth 2.0 authorization code flow with PKCE, without client registration. Addresses must use HTTPS, or HTTP on the same machine.
+The browser returns with the address the member approved at, and Overlook stops unless that is the app it asked, so a wrong or hostile address cannot collect a key for another app.
+
+It is the OAuth 2.0 authorization code flow with PKCE and issuer checks, without client registration. Addresses must use HTTPS, or HTTP on the same machine.
 
 ## Serving it from an app
 
@@ -32,4 +34,4 @@ Members end a connection by revoking the key in the app, where it is listed as `
 
 ## Using it from Overlook
 
-`Client.About` says which app answers at an address. `Flows.Begin` starts a connection for one member's session and `Flows.Return` accepts the browser's return only for that member. `Client.Exchange` gets the key and `Client.End` gives it up.
+Only whoever runs Overlook may set an app's address: apps often live on private addresses, so the client does not refuse those. `Client.About` says which app answers at an address. `Flows.Begin` starts a connection for one member's session and `Flows.Return` accepts the browser's return only for that member. `Client.Exchange` gets the key and `Client.End` gives it up.

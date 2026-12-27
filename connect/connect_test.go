@@ -89,7 +89,7 @@ func serve(p http.Handler, method, target string, body io.Reader, headers ...str
 }
 
 func post(p http.Handler, member string, form url.Values) *httptest.ResponseRecorder {
-	return serve(p, http.MethodPost, Path, strings.NewReader(form.Encode()), "Content-Type", "application/x-www-form-urlencoded", "X-Member", member)
+	return serve(p, http.MethodPost, Path, strings.NewReader(form.Encode()), "Content-Type", "application/x-www-form-urlencoded", "X-Member", member, "Origin", "https://News.Example:443")
 }
 
 func allowForm(q Request) url.Values {
@@ -105,7 +105,7 @@ func approve(t testing.TB, p *Provider, member string, q Request) string {
 	t.Helper()
 	w := post(p, member, allowForm(q))
 	back, err := url.Parse(w.Header().Get("Location"))
-	if err != nil || w.Code != http.StatusSeeOther || back.Host != "home.example.org" || back.Path != ReturnPath || back.Query().Get("state") != q.State {
+	if err != nil || w.Code != http.StatusSeeOther || back.Host != "home.example.org" || back.Path != ReturnPath || back.Query().Get("state") != q.State || back.Query().Get("iss") != "https://news.example" {
 		t.Fatalf("approval: %d %q %s", w.Code, w.Header().Get("Location"), w.Body)
 	}
 	return back.Query().Get("code")
@@ -138,7 +138,7 @@ func TestApprovalPageSaysWhoAndWhat(t *testing.T) {
 	if !strings.Contains(policy, "form-action 'self' https://home.example.org") || strings.Contains(policy, "script-src") || !strings.Contains(policy, "frame-ancestors 'none'") {
 		t.Errorf("policy %q", policy)
 	}
-	if w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("Referrer-Policy") != "no-referrer" {
+	if w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("Referrer-Policy") != "same-origin" {
 		t.Errorf("headers %v", w.Header())
 	}
 }
@@ -255,8 +255,14 @@ func TestApprovalNeedsMemberTokenAndConfirmation(t *testing.T) {
 	form := allowForm(q)
 	form.Set(fieldDecision, "cancel")
 	form.Del(fieldPassword)
-	if w := post(p, "a", form); w.Header().Get("Location") != reader+ReturnPath+"?error=access_denied&state="+q.State {
+	if w := post(p, "a", form); w.Header().Get("Location") != reader+ReturnPath+"?error=access_denied&iss=https%3A%2F%2Fnews.example&state="+q.State {
 		t.Errorf("cancel went to %q", w.Header().Get("Location"))
+	}
+	for _, at := range []string{"", "null", "http://news.example"} {
+		w := serve(p, http.MethodPost, Path, strings.NewReader(allowForm(q).Encode()), "Content-Type", "application/x-www-form-urlencoded", "X-Member", "a", "Origin", at)
+		if w.Code != http.StatusBadRequest || w.Header().Get("Location") != "" {
+			t.Errorf("from origin %q: %d", at, w.Code)
+		}
 	}
 	huge := allowForm(q)
 	huge.Set("x", strings.Repeat("a", maxBody))
@@ -433,7 +439,7 @@ func TestFlowsBelongToWhoStartedThem(t *testing.T) {
 		if u.Host != "news.example" || u.Path != "/reader/connect" {
 			t.Fatalf("sent to %s", target)
 		}
-		return url.Values{"state": {u.Query().Get("state")}, "code": {newSecret()}}
+		return url.Values{"state": {u.Query().Get("state")}, "code": {newSecret()}, "iss": {"https://news.example"}}
 	}
 	back := begin("alex")
 	if _, _, err := f.Return("sam", back); !errors.Is(err, ErrFlow) {
@@ -445,6 +451,13 @@ func TestFlowsBelongToWhoStartedThem(t *testing.T) {
 	}
 	if _, _, err := f.Return("alex", back); !errors.Is(err, ErrFlow) {
 		t.Error("a return worked twice")
+	}
+	for _, iss := range [][]string{nil, {"https://evil.example"}, {"http://news.example"}, {"https://news.example", "https://news.example"}} {
+		mixed := begin("alex")
+		mixed["iss"] = iss
+		if _, _, err := f.Return("alex", mixed); !errors.Is(err, ErrFlow) {
+			t.Errorf("approved at %v: %v", iss, err)
+		}
 	}
 	denied := begin("alex")
 	denied.Set("error", Denied)
@@ -545,7 +558,7 @@ func TestClientRefusesUnusableReplies(t *testing.T) {
 }
 
 func TestOriginProperties(t *testing.T) {
-	for raw, want := range map[string]string{"https://A.Example": "https://a.example", "http://127.0.0.1:8086": "http://127.0.0.1:8086", "http://[::1]:80": "http://[::1]:80", "http://localhost": "http://localhost", "https://a.example/": "https://a.example"} {
+	for raw, want := range map[string]string{"https://A.Example": "https://a.example", "http://127.0.0.1:8086": "http://127.0.0.1:8086", "http://[::1]:81": "http://[::1]:81", "http://localhost": "http://localhost", "https://a.example/": "https://a.example", "https://a.example:443": "https://a.example", "http://localhost:80": "http://localhost"} {
 		if got, err := Origin(raw); err != nil || got != want {
 			t.Errorf("%s: %q %v", raw, got, err)
 		}

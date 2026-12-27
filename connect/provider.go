@@ -141,8 +141,9 @@ func (p *Provider) Handles(r *http.Request) bool {
 func (p *Provider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	h.Set("Cache-Control", "no-store")
-	// The address carries the state, so nothing it links to may learn it.
-	h.Set("Referrer-Policy", "no-referrer")
+	// The address carries the state, so no other site may learn it. The form
+	// still names its origin, which no-referrer would hide.
+	h.Set("Referrer-Policy", "same-origin")
 	h.Set("X-Content-Type-Options", "nosniff")
 	get := r.Method == http.MethodGet || r.Method == http.MethodHead
 	post := r.Method == http.MethodPost
@@ -294,18 +295,23 @@ func (p *Provider) decide(w http.ResponseWriter, r *http.Request) {
 		p.approval(w, r, http.StatusForbidden, request, member, "This page has expired. Try again.")
 		return
 	}
+	at, err := Origin(r.Header.Get("Origin"))
+	if err != nil {
+		p.message(w, r, http.StatusBadRequest, "Your browser did not say where this page is", "Open "+p.name()+" over HTTPS and press Connect again.")
+		return
+	}
 	switch r.PostForm.Get(fieldDecision) {
 	case "cancel":
 		// #nosec G710 -- the member chose it, and the page named this checked origin; the path is fixed.
-		http.Redirect(w, r, request.returnTo(url.Values{"error": {Denied}}), http.StatusSeeOther)
+		http.Redirect(w, r, request.returnTo(at, url.Values{"error": {Denied}}), http.StatusSeeOther)
 	case "allow":
-		p.allow(w, r, request, member)
+		p.allow(w, r, at, request, member)
 	default:
 		p.approval(w, r, http.StatusBadRequest, request, member, "Choose Allow or Cancel.")
 	}
 }
 
-func (p *Provider) allow(w http.ResponseWriter, r *http.Request, request Request, m Member) {
+func (p *Provider) allow(w http.ResponseWriter, r *http.Request, at string, request Request, m Member) {
 	prompt, err := p.prompt(r, m)
 	if err == nil && prompt.Blocked != "" {
 		p.approval(w, r, http.StatusForbidden, request, m, "")
@@ -329,7 +335,7 @@ func (p *Provider) allow(w http.ResponseWriter, r *http.Request, request Request
 		return
 	}
 	// #nosec G710 -- the member allowed exactly this checked origin; the path is fixed.
-	http.Redirect(w, r, request.returnTo(url.Values{"code": {code}}), http.StatusSeeOther)
+	http.Redirect(w, r, request.returnTo(at, url.Values{"code": {code}}), http.StatusSeeOther)
 }
 
 // issue stores a code, by digest, for one member and request. A member's

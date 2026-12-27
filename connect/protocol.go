@@ -82,6 +82,12 @@ func address(raw string) (*url.URL, error) {
 	u.Path = strings.TrimSuffix(u.Path, "/")
 	u.RawPath = ""
 	u.Scheme, u.Host = strings.ToLower(u.Scheme), strings.ToLower(u.Host)
+	// Browsers leave a default port out of an origin.
+	if u.Scheme == "https" {
+		u.Host = strings.TrimSuffix(u.Host, ":443")
+	} else {
+		u.Host = strings.TrimSuffix(u.Host, ":80")
+	}
 	if u.Path != "" && u.JoinPath().Path != u.Path {
 		return nil, ErrRequest // dot segments
 	}
@@ -147,9 +153,12 @@ func (q Request) Values() url.Values {
 	return url.Values{"reader": {q.Reader}, "from": {q.From}, "state": {q.State}, "challenge": {q.Challenge}}
 }
 
-// returnTo is the address that takes the browser back to the reader.
-func (q Request) returnTo(result url.Values) string {
+// returnTo is the address that takes the browser back to the reader. It names
+// the app's own origin as the browser saw it (RFC 9207's iss), so a reader
+// never hands a code to a server other than the one the member approved at.
+func (q Request) returnTo(at string, result url.Values) string {
 	result.Set("state", q.State)
+	result.Set("iss", at)
 	return q.From + ReturnPath + "?" + result.Encode()
 }
 

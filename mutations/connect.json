@@ -142,5 +142,13 @@
     "after": "return nil }}",
     "package": "./connect",
     "run": "^TestClientRefusesUnusableReplies$"
+  },
+  {
+    "name": "connect a code goes only to the app approved at",
+    "file": "connect/client.go",
+    "before": "len(query[\"iss\"]) != 1 || query.Get(\"iss\") != origin(flow.Base):",
+    "after": "len(query[\"iss\"]) > 9:",
+    "package": "./connect",
+    "run": "^TestFlowsBelongToWhoStartedThem$"
   }
 ]

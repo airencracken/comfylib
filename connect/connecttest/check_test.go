@@ -21,7 +21,7 @@ import (
 // A small app that follows the contract.
 func TestCheckAcceptsAConformingApp(t *testing.T) {
 	var mu sync.Mutex
-	keys := map[string]bool{}
+	keys, password := map[string]bool{}, "correct horse"
 	provider, err := connect.NewProvider(connect.Config{
 		App: "imvault", Scopes: []apiscope.Scope{{Name: "read", Label: "Read", Description: "See your photos."}},
 		Member: func(r *http.Request) (connect.Member, bool) {
@@ -42,6 +42,11 @@ func TestCheckAcceptsAConformingApp(t *testing.T) {
 			defer mu.Unlock()
 			keys[key] = true
 			return "alex", key, nil
+		},
+		Stamp: func(context.Context, int64) (string, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			return password, nil
 		},
 		End: func(_ context.Context, key string) error {
 			mu.Lock()
@@ -70,7 +75,11 @@ func TestCheckAcceptsAConformingApp(t *testing.T) {
 	address, _ := url.Parse(server.URL)
 	jar.SetCookies(address, []*http.Cookie{{Name: "session", Value: "x", Secure: false, HttpOnly: true, SameSite: http.SameSiteLaxMode}}) // #nosec G124 -- a test cookie for an HTTP loopback server.
 	connecttest.Check(t, connecttest.App{ID: "imvault", URL: server.URL, Member: &http.Client{Jar: jar}, Username: "alex",
-		Password: "correct horse", ReadPath: "/api/v1/me", SignIn: "/login"})
+		Password: "correct horse", ReadPath: "/api/v1/me", SignIn: "/login", ChangePassword: func(*testing.T) {
+			mu.Lock()
+			defer mu.Unlock()
+			password = "battery staple"
+		}})
 	if len(keys) != 0 {
 		t.Errorf("the check left %d keys", len(keys))
 	}

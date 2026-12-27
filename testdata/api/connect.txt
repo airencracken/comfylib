@@ -68,6 +68,8 @@ type Config struct {
 
 	Mint func(ctx context.Context, member int64, label string) (username, key string, err error)
 
+	Stamp func(ctx context.Context, member int64) (string, error)
+
 	End func(ctx context.Context, key string) error
 
 	SignIn string

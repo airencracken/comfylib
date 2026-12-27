@@ -150,5 +150,29 @@
     "after": "len(query[\"iss\"]) > 9:",
     "package": "./connect",
     "run": "^TestFlowsBelongToWhoStartedThem$"
+  },
+  {
+    "name": "connect a reset ends a waiting approval",
+    "file": "connect/provider.go",
+    "before": "if err == nil && !token.Equal(stamp, a.stamp) {",
+    "after": "if err == nil && a.stamp == \"never\" {",
+    "package": "./connect",
+    "run": "^TestAPasswordResetEndsAWaitingApproval$"
+  },
+  {
+    "name": "connect a key made during a reset is ended",
+    "file": "connect/provider.go",
+    "before": "return \"\", \"\", errors.Join(err, p.cfg.End(context.WithoutCancel(ctx), key))",
+    "after": "return username, key, nil",
+    "package": "./connect",
+    "run": "^TestAPasswordResetEndsAWaitingApproval$"
+  },
+  {
+    "name": "connect htmx opens the approval page itself",
+    "file": "connect/provider.go",
+    "before": "if r.Header.Get(\"HX-Request\") == \"true\" {",
+    "after": "if r.Header.Get(\"HX-Request\") == \"never\" {",
+    "package": "./connect",
+    "run": "^TestHTMXOpensTheApprovalPage$"
   }
 ]

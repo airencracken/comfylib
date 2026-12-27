@@ -303,7 +303,8 @@ button.comfy-share-revoke:hover { text-decoration: underline; }
 .comfy-connect label { font-weight: 650; }
 .comfy-connect input[type="password"] { box-sizing: border-box; width: 100%; min-height: 44px; font: inherit; }
 .comfy-connect-actions { display: flex; flex-wrap: wrap; gap: var(--comfy-space-2); }
-.comfy-connect-actions button { min-height: 44px; min-width: 7rem; }
+.comfy-connect .comfy-connect-actions button { min-height: 44px; min-width: 7rem; padding: .5rem 1rem; border: 1px solid var(--comfy-border); border-radius: .5rem; background: transparent; color: var(--comfy-text); font: 650 var(--comfy-text-base)/1.4 var(--comfy-font); cursor: pointer; }
+.comfy-connect .comfy-connect-actions button[value="allow"] { border-color: var(--comfy-accent); background: var(--comfy-accent); color: var(--comfy-accent-text); }
 
 /* Quick navigation is opt-in and uses the active app's palette. */
 @media(min-width: 960px) {

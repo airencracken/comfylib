@@ -36,6 +36,9 @@ type App struct {
 	ReadPath string
 	// SignIn is the app's sign-in path.
 	SignIn string
+	// ChangePassword gives the member a new password the way a reset does.
+	// It runs last, and Member may be signed out by it.
+	ChangePassword func(t *testing.T)
 }
 
 func noRedirect(c *http.Client) *http.Client {
@@ -111,6 +114,7 @@ func Check(t *testing.T, app App) {
 	t.Run("cancel", c.cancel)
 	t.Run("stolen code", c.stolenCode)
 	t.Run("connection", c.connection)
+	t.Run("password reset", c.passwordReset)
 }
 
 type check struct {
@@ -210,6 +214,17 @@ func (c *check) stolenCode(t *testing.T) {
 	flow.From = "https://elsewhere.example"
 	if _, err := c.client.Exchange(t.Context(), flow, code); err == nil {
 		t.Error("a code worked for another address")
+	}
+}
+
+func (c *check) passwordReset(t *testing.T) {
+	if c.app.ChangePassword == nil {
+		t.Fatal("App.ChangePassword is required")
+	}
+	flow, code := c.approve(t)
+	c.app.ChangePassword(t)
+	if _, err := c.client.Exchange(t.Context(), flow, code); err == nil {
+		t.Error("a code approved before a password reset still makes a key")
 	}
 }
 

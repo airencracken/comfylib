@@ -21,6 +21,7 @@ Make one `connect.Provider` at startup:
 | `CSRF`, `CheckCSRF` | The app's session form field. |
 | `Prompt` | Whether to ask for the password, what a new key replaces, or why this member cannot connect. |
 | `Confirm` | Checks the password, with the app's own limit on guesses. |
+| `Stamp` | A value that changes whenever the app revokes a member's keys, such as a digest of the password hash. A reset then ends an approval in progress. |
 | `Mint`, `End` | Make a read-only key with the given name; delete the key presented. |
 | `SignIn`, `Cookie`, `Secure`, `Page` | The sign-in path, cookie name, HTTPS setting and look. |
 

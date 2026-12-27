@@ -80,6 +80,11 @@ type Config struct {
 	// returns the username and the whole key. It refuses an account that may
 	// no longer sign in. Required.
 	Mint func(ctx context.Context, member int64, label string) (username, key string, err error)
+	// Stamp returns a value that changes whenever the app revokes the
+	// member's keys, such as a digest of the password hash. A code approved
+	// under another stamp makes no key, so a password reset also ends an
+	// approval in progress, even one made by another process. Required.
+	Stamp func(ctx context.Context, member int64) (string, error)
 	// End deletes the key it is given, and succeeds when there is none.
 	// Required.
 	End func(ctx context.Context, key string) error
@@ -98,7 +103,7 @@ type Config struct {
 }
 
 func (c Config) complete() bool {
-	required := c.Member != nil && c.CSRF != nil && c.CheckCSRF != nil && c.Confirm != nil && c.Mint != nil && c.End != nil
+	required := c.Member != nil && c.CSRF != nil && c.CheckCSRF != nil && c.Confirm != nil && c.Mint != nil && c.Stamp != nil && c.End != nil
 	return required && suite.App{ID: c.App}.Name() != "" && len(c.Scopes) > 0 && navigation.Local(c.SignIn) != nil &&
 		c.Cookie != "" && strings.Trim(c.Cookie, "abcdefghijklmnopqrstuvwxyz0123456789-") == ""
 }
@@ -115,6 +120,7 @@ type Provider struct {
 
 type approval struct {
 	member  int64
+	stamp   string
 	request Request
 	expires time.Time
 }
@@ -185,6 +191,12 @@ func (p *Provider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // ask shows the approval page.
 func (p *Provider) ask(w http.ResponseWriter, r *http.Request) {
+	// A sign-in form sent by htmx would put this page inside its own, whose
+	// policy blocks the way back, so htmx is told to open it instead.
+	if r.Header.Get("HX-Request") == "true" {
+		w.Header().Set("HX-Redirect", Path+"?"+r.URL.Query().Encode())
+		return
+	}
 	request, err := ParseRequest(r.URL.Query())
 	if err != nil {
 		p.message(w, r, http.StatusBadRequest, "This link is not complete", "Go back to the app you came from and press Connect again.")
@@ -312,6 +324,13 @@ func (p *Provider) decide(w http.ResponseWriter, r *http.Request) {
 }
 
 func (p *Provider) allow(w http.ResponseWriter, r *http.Request, at string, request Request, m Member) {
+	// The stamp is read before the password is checked, so a change after the
+	// check always shows.
+	stamp, err := p.cfg.Stamp(r.Context(), m.ID)
+	if err != nil {
+		p.failed(w, r, "read the member's stamp", err)
+		return
+	}
 	prompt, err := p.prompt(r, m)
 	if err == nil && prompt.Blocked != "" {
 		p.approval(w, r, http.StatusForbidden, request, m, "")
@@ -329,7 +348,7 @@ func (p *Provider) allow(w http.ResponseWriter, r *http.Request, at string, requ
 		p.failed(w, r, "confirm the member", err)
 		return
 	}
-	code, ok := p.issue(m.ID, request)
+	code, ok := p.issue(m.ID, stamp, request)
 	if !ok {
 		p.message(w, r, http.StatusServiceUnavailable, "Too many connections are waiting", "Try again in a few minutes.")
 		return
@@ -340,7 +359,7 @@ func (p *Provider) allow(w http.ResponseWriter, r *http.Request, at string, requ
 
 // issue stores a code, by digest, for one member and request. A member's
 // earlier unused code stops working, so one member cannot fill the table.
-func (p *Provider) issue(member int64, request Request) (string, bool) {
+func (p *Provider) issue(member int64, stamp string, request Request) (string, bool) {
 	now := p.cfg.Now()
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -353,7 +372,7 @@ func (p *Provider) issue(member int64, request Request) (string, bool) {
 		return "", false
 	}
 	code := newSecret()
-	p.codes[token.Hash(code)] = approval{member: member, request: request, expires: now.Add(CodeLifetime)}
+	p.codes[token.Hash(code)] = approval{member: member, stamp: stamp, request: request, expires: now.Add(CodeLifetime)}
 	return code, true
 }
 
@@ -409,9 +428,11 @@ func (p *Provider) trade(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, invalid)
 		return
 	}
-	username, key, err := p.cfg.Mint(r.Context(), a.member, Label(a.request))
+	username, key, err := p.mint(r.Context(), a)
 	var problem Problem
 	switch {
+	case errors.Is(err, errStale):
+		writeJSON(w, http.StatusBadRequest, invalid)
 	case errors.As(err, &problem):
 		writeJSON(w, http.StatusConflict, refusal{"refused", problem.Error()})
 	case err != nil:
@@ -420,6 +441,33 @@ func (p *Provider) trade(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeJSON(w, http.StatusOK, tradeReply{App: p.cfg.App, Username: username, Key: key})
 	}
+}
+
+// errStale reports an approval from before the member's keys were revoked.
+var errStale = errors.New("connect: the member's credentials changed after approval")
+
+// mint makes the key for an approval whose stamp still holds. It looks again
+// afterwards, in case the keys were revoked just before this one was made.
+func (p *Provider) mint(ctx context.Context, a approval) (username, key string, err error) {
+	if err := p.fresh(ctx, a); err != nil {
+		return "", "", err
+	}
+	username, key, err = p.cfg.Mint(ctx, a.member, Label(a.request))
+	if err != nil {
+		return "", "", err
+	}
+	if err := p.fresh(ctx, a); err != nil {
+		return "", "", errors.Join(err, p.cfg.End(context.WithoutCancel(ctx), key))
+	}
+	return username, key, nil
+}
+
+func (p *Provider) fresh(ctx context.Context, a approval) error {
+	stamp, err := p.cfg.Stamp(ctx, a.member)
+	if err == nil && !token.Equal(stamp, a.stamp) {
+		return errStale
+	}
+	return err
 }
 
 // Label names a connection's key where the member manages keys, such as

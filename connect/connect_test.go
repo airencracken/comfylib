@@ -51,6 +51,7 @@ func testConfig(c *clock) Config {
 			return nil
 		},
 		Mint:   func(_ context.Context, _ int64, label string) (string, string, error) { return "alex", testKey, nil },
+		Stamp:  func(context.Context, int64) (string, error) { return "one", nil },
 		End:    func(context.Context, string) error { return nil },
 		SignIn: "/login", Cookie: "tidings", Now: c.now, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Page: Page{Stylesheets: []string{"/static/a.css", "https://evil.example/x.css"}},
@@ -343,18 +344,18 @@ func TestWaitingCodesAreBounded(t *testing.T) {
 	p, c := provider(t, nil)
 	q, _ := testRequest()
 	for member := range int64(maxCodes) {
-		if _, ok := p.issue(member, q); !ok {
+		if _, ok := p.issue(member, "", q); !ok {
 			t.Fatalf("refused member %d", member)
 		}
 	}
 	if w := post(p, strings.Repeat("a", maxCodes+1), allowForm(q)); w.Code != http.StatusServiceUnavailable {
 		t.Errorf("full table: %d", w.Code)
 	}
-	if _, ok := p.issue(3, q); !ok || len(p.codes) != maxCodes {
+	if _, ok := p.issue(3, "", q); !ok || len(p.codes) != maxCodes {
 		t.Error("a member could not replace their own code")
 	}
 	c.add(CodeLifetime)
-	if _, ok := p.issue(maxCodes+1, q); !ok || len(p.codes) != 1 {
+	if _, ok := p.issue(maxCodes+1, "", q); !ok || len(p.codes) != 1 {
 		t.Errorf("expired codes stay: %d", len(p.codes))
 	}
 }
@@ -389,6 +390,80 @@ func TestTradeRefusals(t *testing.T) {
 		if w.Code < 400 || w.Code >= 500 {
 			t.Errorf("%s: %d", name, w.Code)
 		}
+	}
+}
+
+func TestAPasswordResetEndsAWaitingApproval(t *testing.T) {
+	var stamp atomic.Value
+	stamp.Store("before")
+	var made, ended atomic.Int32
+	during := func() {}
+	p, _ := provider(t, func(cfg *Config) {
+		cfg.Stamp = func(context.Context, int64) (string, error) { return stamp.Load().(string), nil }
+		cfg.Mint = func(context.Context, int64, string) (string, string, error) {
+			made.Add(1)
+			during()
+			return "alex", testKey, nil
+		}
+		cfg.End = func(_ context.Context, key string) error {
+			if key == testKey {
+				ended.Add(1)
+			}
+			return nil
+		}
+	})
+	q, verifier := testRequest()
+	code := approve(t, p, "a", q)
+	stamp.Store("after")
+	if w := trade(p, code, verifier, reader); w.Code != http.StatusBadRequest || made.Load() != 0 || strings.Contains(w.Body.String(), testKey) {
+		t.Errorf("reset before the exchange: %d, %d keys", w.Code, made.Load())
+	}
+	// A reset while the key is being made.
+	during = func() { stamp.Store("later") }
+	q, verifier = testRequest()
+	code = approve(t, p, "a", q)
+	if w := trade(p, code, verifier, reader); w.Code != http.StatusBadRequest || ended.Load() != 1 || strings.Contains(w.Body.String(), testKey) {
+		t.Errorf("reset during the exchange: %d, %d ended", w.Code, ended.Load())
+	}
+	during = func() {}
+	q, verifier = testRequest()
+	if w := trade(p, approve(t, p, "a", q), verifier, reader); w.Code != http.StatusOK {
+		t.Errorf("after the reset: %d", w.Code)
+	}
+}
+
+func TestStampFailuresMakeNoKey(t *testing.T) {
+	broken := false
+	p, _ := provider(t, func(cfg *Config) {
+		cfg.Stamp = func(context.Context, int64) (string, error) {
+			if broken {
+				return "", errors.New("disk full")
+			}
+			return "", nil
+		}
+		cfg.Mint = func(context.Context, int64, string) (string, string, error) {
+			t.Error("made a key")
+			return "", "", nil
+		}
+	})
+	q, verifier := testRequest()
+	code := approve(t, p, "a", q)
+	broken = true
+	if w := trade(p, code, verifier, reader); w.Code != http.StatusInternalServerError || strings.Contains(w.Body.String(), "disk") {
+		t.Errorf("exchange: %d %s", w.Code, w.Body)
+	}
+	if w := post(p, "a", allowForm(q)); w.Code != http.StatusInternalServerError {
+		t.Errorf("approval: %d", w.Code)
+	}
+}
+
+func TestHTMXOpensTheApprovalPage(t *testing.T) {
+	p, _ := provider(t, nil)
+	q, _ := testRequest()
+	target := Path + "?" + q.Values().Encode()
+	w := serve(p, http.MethodGet, target, nil, "X-Member", "a", "HX-Request", "true")
+	if w.Code != http.StatusOK || w.Header().Get("HX-Redirect") != target || w.Body.Len() != 0 {
+		t.Errorf("%d to %q", w.Code, w.Header().Get("HX-Redirect"))
 	}
 }
 

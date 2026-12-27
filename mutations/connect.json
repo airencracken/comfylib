@@ -155,7 +155,7 @@
     "name": "connect a reset ends a waiting approval",
     "file": "connect/provider.go",
     "before": "if err == nil && !token.Equal(stamp, a.stamp) {",
-    "after": "if err == nil && a.stamp == \"never\" {",
+    "after": "if err == nil && token.Equal(stamp, \"never\") {",
     "package": "./connect",
     "run": "^TestAPasswordResetEndsAWaitingApproval$"
   },

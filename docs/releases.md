@@ -1,6 +1,6 @@
 # Release notes
 
-## 0.21.0 (unreleased)
+## 0.21.0
 
 - `connect` lets a member give Overlook read-only access to another app with one approval, instead of copying a key. The app asks for the member's password and hands the browser a code that works once; the servers trade it for the key. `connecttest` checks an app's side. See [connecting apps](connect.md).
 - `connect.ParsePlainHTTP` reads `<APP>_HOME_HTTP`, off by default, which lets connections use plain HTTP at private IP addresses and at names and ranges it lists. The approval page then says that the connection is not encrypted.

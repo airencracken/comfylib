@@ -257,7 +257,9 @@ type view struct {
 
 func (h *HTTP) render(w http.ResponseWriter, r *http.Request, status int, data view) {
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Referrer-Policy", "no-referrer")
+	// Forms need their origin: no-referrer hides it, and over plain HTTP the
+	// cross-origin check then has nothing to go by. Other sites still learn nothing.
+	w.Header().Set("Referrer-Policy", "same-origin")
 	var content bytes.Buffer
 	if err := forms.Execute(&content, data); err != nil {
 		h.hooks.Fail(w, r, err)

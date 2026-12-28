@@ -52,6 +52,8 @@ type Flow struct {
 type Flows struct {
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
+	// PlainHTTP says where connections may go without HTTPS.
+	PlainHTTP PlainHTTP
 
 	mu    sync.Mutex
 	flows map[string]Flow
@@ -67,11 +69,11 @@ func (f *Flows) now() time.Time {
 // Begin starts connecting app at base for owner, a value only this member's
 // session can produce, and returns the address to send the browser to.
 func (f *Flows) Begin(owner, reader, app, base, from string) (string, error) {
-	target, err := address(base)
+	target, err := f.PlainHTTP.address(base)
 	if err != nil {
 		return "", err
 	}
-	origin, err := Origin(from)
+	origin, err := f.PlainHTTP.Origin(from)
 	if err != nil || owner == "" || (suite.App{ID: app}).Name() == "" {
 		return "", ErrRequest
 	}
@@ -145,6 +147,8 @@ func origin(base string) string {
 type Client struct {
 	// HTTP replaces the client in tests.
 	HTTP *http.Client
+	// PlainHTTP says where codes and keys may go without HTTPS.
+	PlainHTTP PlainHTTP
 }
 
 var defaultClient = sync.OnceValue(func() *http.Client {
@@ -157,7 +161,7 @@ var defaultClient = sync.OnceValue(func() *http.Client {
 })
 
 func (c Client) send(ctx context.Context, method, base, path, bearer string, body any) (int, []byte, error) {
-	target, err := address(base)
+	target, err := c.PlainHTTP.address(base)
 	if err != nil {
 		return 0, nil, err
 	}

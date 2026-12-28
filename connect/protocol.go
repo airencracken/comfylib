@@ -60,23 +60,23 @@ type Request struct {
 }
 
 // Origin checks that raw is an address keys and codes may travel to, HTTPS or
-// HTTP on this machine, and returns it as a bare origin.
-func Origin(raw string) (string, error) {
-	u, err := address(raw)
+// the plain HTTP that p allows, and returns it as a bare origin.
+func (p PlainHTTP) Origin(raw string) (string, error) {
+	u, err := p.address(raw)
 	if err != nil || u.Path != "" {
 		return "", ErrRequest
 	}
 	return u.String(), nil
 }
 
-// address parses an app's address: HTTPS, or HTTP on loopback, without
-// credentials, query or fragment. A single trailing slash is dropped.
-func address(raw string) (*url.URL, error) {
+// address parses an app's address: HTTPS, or the plain HTTP that p allows,
+// without credentials, query or fragment. A single trailing slash is dropped.
+func (p PlainHTTP) address(raw string) (*url.URL, error) {
 	if raw == "" || len(raw) > maxOrigin || strings.IndexFunc(raw, notAddress) >= 0 {
 		return nil, ErrRequest
 	}
 	u, err := url.Parse(raw)
-	if err != nil || !bare(u) || !plainHost(u.Hostname()) || !validPort(u) || !trustworthy(u) {
+	if err != nil || !bare(u) || !plainHost(u.Hostname()) || !validPort(u) || !p.trusts(u) {
 		return nil, ErrRequest
 	}
 	u.Path = strings.TrimSuffix(u.Path, "/")
@@ -120,27 +120,26 @@ func plainHost(host string) bool {
 	return host != "" && len(host) <= 253 && strings.Trim(strings.ToLower(host), "abcdefghijklmnopqrstuvwxyz0123456789-.") == ""
 }
 
-// trustworthy reports whether nobody on the way can read what is sent to u.
-func trustworthy(u *url.URL) bool {
+// trusts reports whether keys and codes may be sent to u.
+func (p PlainHTTP) trusts(u *url.URL) bool {
 	switch strings.ToLower(u.Scheme) {
 	case "https":
 		return true
 	case "http":
-		ip, err := netip.ParseAddr(u.Hostname())
-		return strings.EqualFold(u.Hostname(), "localhost") || err == nil && ip.Unmap().IsLoopback()
+		return p.Allows(u.Host)
 	}
 	return false
 }
 
 // ParseRequest reads a request from an address or a form. Every field must be
 // present exactly once.
-func ParseRequest(values url.Values) (Request, error) {
+func (p PlainHTTP) ParseRequest(values url.Values) (Request, error) {
 	for _, name := range []string{"reader", "from", "state", "challenge"} {
 		if len(values[name]) != 1 {
 			return Request{}, ErrRequest
 		}
 	}
-	from, err := Origin(values.Get("from"))
+	from, err := p.Origin(values.Get("from"))
 	q := Request{Reader: values.Get("reader"), From: from, State: values.Get("state"), Challenge: values.Get("challenge")}
 	if err != nil || q.Reader != "overlook" || !secret(q.State) || !secret(q.Challenge) {
 		return Request{}, ErrRequest

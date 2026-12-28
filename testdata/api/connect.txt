@@ -32,18 +32,28 @@ var (
 	ErrBusy = errors.New("connect: too many connections are waiting")
 )
 
+var (
+	ThisMachine = PlainHTTP{}
+
+	HomeNetwork = PlainHTTP{&homeRules{}}
+)
+
 var ErrConfig = errors.New("connect: incomplete configuration")
 
 var ErrRequest = errors.New("connect: malformed connection request")
 
-func Label(request Request) string
+func HomeAdvice(app, host string) string
 
-func Origin(raw string) (string, error)
+func HomeSetting(app string) string
+
+func Label(request Request) string
 
 type Access struct{ Username, Key string }
 
 type Client struct {
 	HTTP *http.Client
+
+	PlainHTTP PlainHTTP
 }
 
 func (c Client) About(ctx context.Context, base string) (string, error)
@@ -78,6 +88,8 @@ type Config struct {
 
 	Secure func(*http.Request) bool
 
+	PlainHTTP PlainHTTP
+
 	Page Page
 
 	Log *slog.Logger
@@ -94,6 +106,8 @@ type Flow struct {
 
 type Flows struct {
 	Now func() time.Time
+
+	PlainHTTP PlainHTTP
 	// contains filtered or unexported fields
 }
 
@@ -113,6 +127,22 @@ type Page struct {
 
 	Theme func(*http.Request) string
 }
+
+type PlainHTTP struct {
+	// contains filtered or unexported fields
+}
+
+func ParsePlainHTTP(app, value string) (PlainHTTP, error)
+
+func (p PlainHTTP) Allows(host string) bool
+
+func (p PlainHTTP) AllowsIP(ip netip.Addr) bool
+
+func (p PlainHTTP) AtHome() bool
+
+func (p PlainHTTP) Origin(raw string) (string, error)
+
+func (p PlainHTTP) ParseRequest(values url.Values) (Request, error)
 
 type Problem string
 
@@ -147,7 +177,5 @@ type Request struct {
 
 	Challenge string
 }
-
-func ParseRequest(values url.Values) (Request, error)
 
 func (q Request) Values() url.Values

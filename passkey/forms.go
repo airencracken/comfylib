@@ -107,7 +107,9 @@ var pages = template.Must(template.New("passkey").Parse(`
 
 func (h *HTTP) render(w http.ResponseWriter, r *http.Request, status int, title string, data any) {
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Referrer-Policy", "no-referrer")
+	// Forms need their origin: no-referrer hides it, and over plain HTTP the
+	// cross-origin check then has nothing to go by. Other sites still learn nothing.
+	w.Header().Set("Referrer-Policy", "same-origin")
 	name := "account"
 	if _, ok := data.(stepView); ok {
 		name = "step"

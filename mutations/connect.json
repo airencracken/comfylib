@@ -74,15 +74,15 @@
   {
     "name": "connect sign-in returns only to a valid request",
     "file": "connect/provider.go",
-    "before": "\trequest, err := ParseRequest(values)\n\tif err != nil {\n\t\treturn fallback\n\t}",
-    "after": "\trequest, _ := ParseRequest(values)",
+    "before": "\trequest, err := p.cfg.PlainHTTP.ParseRequest(values)\n\tif err != nil {\n\t\treturn fallback\n\t}",
+    "after": "\trequest, _ := p.cfg.PlainHTTP.ParseRequest(values)",
     "package": "./connect",
     "run": "^TestSignInReturnsToTheApprovalPage$"
   },
   {
     "name": "connect addresses must be private in transit",
     "file": "connect/protocol.go",
-    "before": "!plainHost(u.Hostname()) || !validPort(u) || !trustworthy(u) {",
+    "before": "!plainHost(u.Hostname()) || !validPort(u) || !p.trusts(u) {",
     "after": "!plainHost(u.Hostname()) || !validPort(u) {",
     "package": "./connect",
     "run": "^TestMalformedRequestsNeverRedirect$"
@@ -174,5 +174,109 @@
     "after": "if r.Header.Get(\"HX-Request\") == \"never\" {",
     "package": "./connect",
     "run": "^TestHTMXOpensTheApprovalPage$"
+  },
+  {
+    "name": "connect plain HTTP at home needs permission",
+    "file": "connect/plainhttp.go",
+    "before": "p.AtHome() && (ip.IsPrivate()",
+    "after": "(ip.IsPrivate()",
+    "package": "./connect",
+    "run": "^TestPlainHTTPHosts$"
+  },
+  {
+    "name": "connect plain HTTP at home stays on private addresses",
+    "file": "connect/plainhttp.go",
+    "before": "p.AtHome() && (ip.IsPrivate() || ",
+    "after": "p.AtHome() && (true || ",
+    "package": "./connect",
+    "run": "^TestPlainHTTPHosts$"
+  },
+  {
+    "name": "connect plain HTTP refuses zones",
+    "file": "connect/plainhttp.go",
+    "before": "\tif ip.Zone() != \"\" {\n\t\treturn false",
+    "after": "\tif ip.Zone() == \"never\" {\n\t\treturn false",
+    "package": "./connect",
+    "run": "^TestPlainHTTPHosts$"
+  },
+  {
+    "name": "connect plain HTTP setting refuses typing mistakes",
+    "file": "connect/plainhttp.go",
+    "before": "return ThisMachine, errors.New(",
+    "after": "return HomeNetwork, errors.New(",
+    "package": "./connect",
+    "run": "^TestParsePlainHTTP$"
+  },
+  {
+    "name": "connect the approval page warns about a plain reader",
+    "file": "connect/provider.go",
+    "before": "return plainReader || plainApp",
+    "after": "return plainReader && false || plainApp",
+    "package": "./connect",
+    "run": "^TestOnlyExposedConnectionsAreWarnedAbout$"
+  },
+  {
+    "name": "connect the approval page warns about a plain app",
+    "file": "connect/provider.go",
+    "before": "return plainReader || plainApp",
+    "after": "return plainReader || plainApp && false",
+    "package": "./connect",
+    "run": "^TestOnlyExposedConnectionsAreWarnedAbout$"
+  },
+  {
+    "name": "connect the client sends keys only where allowed",
+    "file": "connect/client.go",
+    "before": "target, err := c.PlainHTTP.address(base)",
+    "after": "target, err := HomeNetwork.address(base)",
+    "package": "./connect",
+    "run": "^TestHomeNetworkConnection$"
+  },
+  {
+    "name": "connect a refused home connection names the setting",
+    "file": "connect/provider.go",
+    "before": "if advice := homeAdviceFor(p.cfg.App, values.Get(\"from\")); advice != \"\"",
+    "after": "if advice := homeAdviceFor(p.cfg.App, values.Get(\"from\")); advice == \"never\"",
+    "package": "./connect",
+    "run": "^TestHomeNetworkIsOffUntilAllowed$"
+  },
+  {
+    "name": "connect home names match exactly",
+    "file": "connect/plainhttp.go",
+    "before": "slices.Contains(p.home.names, host)",
+    "after": "slices.ContainsFunc(p.home.names, func(n string) bool { return strings.HasSuffix(host, n) })",
+    "package": "./connect",
+    "run": "^TestListedHomeAddresses$"
+  },
+  {
+    "name": "connect home ranges stay narrow",
+    "file": "connect/plainhttp.go",
+    "before": "prefix.Bits() >= least &&",
+    "after": "prefix.Bits() >= least*0 &&",
+    "package": "./connect",
+    "run": "^TestParsePlainHTTP$"
+  },
+  {
+    "name": "connect a yes is not a name",
+    "file": "connect/plainhttp.go",
+    "before": " && !slices.Contains(notNames, name)",
+    "after": "",
+    "package": "./connect",
+    "run": "^TestParsePlainHTTP$"
+  },
+  {
+    "name": "connect numbers are not names",
+    "file": "connect/plainhttp.go",
+    "before": "(last[0] < '0' || last[0] > '9') &&",
+    "after": "last != \"\" &&",
+    "package": "./connect",
+    "run": "^TestParsePlainHTTP$"
+  },
+  {
+    "name": "connect advice stays off the internet",
+    "file": "connect/plainhttp.go",
+    "before": "homeName(host) && (!strings.Contains(host, \".\") ||",
+    "after": "homeName(host) && (true ||",
+    "package": "./connect",
+    "run": "^TestHomeAdvice$"
   }
 ]

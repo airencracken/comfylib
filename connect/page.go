@@ -101,7 +101,8 @@ var pageTemplate = template.Must(template.New("connect").Parse(`<!doctype html>
 <h2>{{.Reader}} will be able to</h2>
 <ul>{{range .Scopes}}<li>{{.Description}}</li>{{end}}</ul>
 <p class="comfy-connect-hint">You can end this at any time from {{.Reader}} or from your {{.App}} account. Only allow it if you just pressed Connect at that address.</p>
-{{with .Prompt.Notice}}<p class="comfy-connect-notice">{{.}}</p>{{end}}
+{{if .Exposed}}<p class="comfy-connect-notice"><strong>Not encrypted.</strong> This connection uses plain HTTP, so other devices on your home network could read your password and what {{.Reader}} reads.</p>
+{{end}}{{with .Prompt.Notice}}<p class="comfy-connect-notice">{{.}}</p>{{end}}
 {{with .Prompt.Blocked}}<p class="comfy-connect-problem" role="alert">{{.}}</p>{{end}}
 {{if and .Prompt.LinkURL .Prompt.LinkLabel}}<p><a href="{{.Prompt.LinkURL}}">{{.Prompt.LinkLabel}}</a></p>{{end}}
 <form method="post" action="{{.Action}}">

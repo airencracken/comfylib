@@ -260,3 +260,40 @@ func (c *check) reads(t *testing.T, key string, want int) {
 func requestField(name string) bool {
 	return name == "reader" || name == "from" || name == "state" || name == "challenge"
 }
+
+// HomeReader is a reader on a home network, over plain HTTP.
+const HomeReader = "http://192.168.1.20:8086"
+
+// CheckHome checks that app follows its [connect.HomeSetting]: a reader over
+// plain HTTP on the home network gets the approval page, with a warning, only
+// when allowed is set. Its sign-in page must also let a browser name its
+// origin, or no form works over plain HTTP. It needs the app's ID, URL,
+// Member and SignIn.
+func CheckHome(t *testing.T, app App, allowed bool) {
+	t.Helper()
+	target, err := (&connect.Flows{PlainHTTP: connect.HomeNetwork}).Begin("somebody", "overlook", app.ID, app.URL, HomeReader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := do(t, noRedirect(app.Member), http.MethodGet, target, nil, "")
+	offers, warns := strings.Contains(got.body, `value="allow"`), strings.Contains(got.body, "Not encrypted.")
+	if allowed && (got.status != http.StatusOK || !offers || !warns) {
+		t.Errorf("a home reader was allowed, but the page gave %d, offers %v, warns %v", got.status, offers, warns)
+	}
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, app.URL+app.SignIn, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := noRedirect(nil).Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close() // nothing was read
+	if policy := response.Header.Get("Referrer-Policy"); policy == "" || strings.Contains(policy, "no-referrer") {
+		t.Errorf("the sign-in page's Referrer-Policy is %q, which hides a form's origin", policy)
+	}
+	names := strings.Contains(got.body, connect.HomeSetting(app.ID))
+	if !allowed && (got.status != http.StatusBadRequest || offers || !names) {
+		t.Errorf("a home reader was not allowed, but the page gave %d, offers %v, names the setting %v", got.status, offers, names)
+	}
+}

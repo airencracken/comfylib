@@ -634,12 +634,12 @@ func TestClientRefusesUnusableReplies(t *testing.T) {
 
 func TestOriginProperties(t *testing.T) {
 	for raw, want := range map[string]string{"https://A.Example": "https://a.example", "http://127.0.0.1:8086": "http://127.0.0.1:8086", "http://[::1]:81": "http://[::1]:81", "http://localhost": "http://localhost", "https://a.example/": "https://a.example", "https://a.example:443": "https://a.example", "http://localhost:80": "http://localhost"} {
-		if got, err := Origin(raw); err != nil || got != want {
+		if got, err := ThisMachine.Origin(raw); err != nil || got != want {
 			t.Errorf("%s: %q %v", raw, got, err)
 		}
 	}
 	for _, raw := range []string{"", "a.example", "//a.example", "https://", "https://a.example:0", "https://a.example:99999", "https://a.example:", "https://a.example/x", "https://a.example#", "https://a.example?", "http://[::1%25eth0]", "http://10.0.0.1", "ftp://a.example", "https://ex\u00e4mple.org", `https://a.example\@b`, "https:a.example"} {
-		if got, err := Origin(raw); err == nil {
+		if got, err := ThisMachine.Origin(raw); err == nil {
 			t.Errorf("accepted %q as %q", raw, got)
 		}
 	}
@@ -653,11 +653,11 @@ func FuzzOrigin(f *testing.F) {
 	f.Add("https://a.example")
 	f.Add("http://localhost:1/;x")
 	f.Fuzz(func(t *testing.T, raw string) {
-		got, err := Origin(raw)
+		got, err := ThisMachine.Origin(raw)
 		if err != nil {
 			return
 		}
-		again, err := Origin(got)
+		again, err := ThisMachine.Origin(got)
 		if err != nil || again != got || strings.ContainsAny(got, " ;,'\"<>\r\n?#@") || strings.Count(got, "/") != 2 {
 			t.Fatalf("%q gave %q", raw, got)
 		}

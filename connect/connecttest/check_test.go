@@ -84,3 +84,30 @@ func TestCheckAcceptsAConformingApp(t *testing.T) {
 		t.Errorf("the check left %d keys", len(keys))
 	}
 }
+
+func TestCheckHomeFollowsTheSetting(t *testing.T) {
+	for mode, allowed := range map[connect.PlainHTTP]bool{connect.ThisMachine: false, connect.HomeNetwork: true} {
+		provider, err := connect.NewProvider(connect.Config{
+			App: "imvault", Scopes: []apiscope.Scope{{Name: "read", Label: "Read", Description: "See your photos."}},
+			Member:    func(*http.Request) (connect.Member, bool) { return connect.Member{ID: 1, Name: "alex"}, true },
+			CSRF:      func(*http.Request) (string, string) { return "csrf_token", "abc123" },
+			CheckCSRF: func(*http.Request) bool { return true },
+			Confirm:   func(*http.Request, connect.Member, string) error { return nil },
+			Mint:      func(context.Context, int64, string) (string, string, error) { return "", "", nil },
+			Stamp:     func(context.Context, int64) (string, error) { return "", nil },
+			End:       func(context.Context, string) error { return nil },
+			SignIn:    "/login", Cookie: "imvault", PlainHTTP: mode,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Referrer-Policy", "same-origin")
+			if provider.Handles(r) {
+				provider.ServeHTTP(w, r)
+			}
+		}))
+		connecttest.CheckHome(t, connecttest.App{ID: "imvault", URL: server.URL, Member: server.Client(), SignIn: "/login"}, allowed)
+		server.Close()
+	}
+}

@@ -94,6 +94,9 @@ type Config struct {
 	Cookie string
 	// Secure reports whether to mark the cookie Secure for a request.
 	Secure func(*http.Request) bool
+	// PlainHTTP says where connections may go without HTTPS, from
+	// [ParsePlainHTTP].
+	PlainHTTP PlainHTTP
 	// Page is how the pages look.
 	Page Page
 	// Log records server errors; nil means slog.Default.
@@ -197,9 +200,9 @@ func (p *Provider) ask(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("HX-Redirect", Path+"?"+r.URL.Query().Encode())
 		return
 	}
-	request, err := ParseRequest(r.URL.Query())
+	request, err := p.cfg.PlainHTTP.ParseRequest(r.URL.Query())
 	if err != nil {
-		p.message(w, r, http.StatusBadRequest, "This link is not complete", "Go back to the app you came from and press Connect again.")
+		p.malformed(w, r, r.URL.Query())
 		return
 	}
 	member, ok := p.cfg.Member(r)
@@ -210,6 +213,30 @@ func (p *Provider) ask(w http.ResponseWriter, r *http.Request) {
 	}
 	p.remember(w, r, request)
 	http.Redirect(w, r, p.cfg.SignIn, http.StatusSeeOther)
+}
+
+// malformed answers a request that did not parse. One from a home network
+// gets the reason and the setting instead.
+func (p *Provider) malformed(w http.ResponseWriter, r *http.Request, values url.Values) {
+	if advice := homeAdviceFor(p.cfg.App, values.Get("from")); advice != "" && len(values["from"]) == 1 {
+		p.unencrypted(w, r, advice)
+		return
+	}
+	p.message(w, r, http.StatusBadRequest, "This link is not complete", "Go back to the app you came from and press Connect again.")
+}
+
+func (p *Provider) unencrypted(w http.ResponseWriter, r *http.Request, advice string) {
+	p.message(w, r, http.StatusBadRequest, "This connection is not encrypted",
+		"Open both apps over HTTPS and press Connect again. If they are only used on your home network, whoever runs "+p.name()+
+			" can allow plain HTTP there with "+advice+".")
+}
+
+// exposed reports whether others on the network could read this approval or
+// the way back to the reader.
+func (p *Provider) exposed(r *http.Request, request Request) bool {
+	plainReader := strings.HasPrefix(request.From, "http://") && !ThisMachine.Allows(strings.TrimPrefix(request.From, "http://"))
+	plainApp := !p.secure(r) && p.cfg.PlainHTTP.Allows(r.Host) && !ThisMachine.Allows(r.Host)
+	return plainReader || plainApp
 }
 
 // cookieName holds the request while the member signs in.
@@ -255,7 +282,7 @@ func (p *Provider) AfterSignIn(r *http.Request, fallback string) string {
 	if err != nil {
 		return fallback
 	}
-	request, err := ParseRequest(values)
+	request, err := p.cfg.PlainHTTP.ParseRequest(values)
 	if err != nil {
 		return fallback
 	}
@@ -279,7 +306,7 @@ func (p *Provider) approval(w http.ResponseWriter, r *http.Request, status int, 
 	p.write(w, r, status, request.From, approvalView{
 		App: p.name(), Reader: suite.App{ID: request.Reader}.Name(), Host: strings.TrimPrefix(request.From, "https://"),
 		Member: m.Name, Scopes: p.cfg.Scopes, Prompt: prompt, Problem: problem, Action: Path,
-		CSRFName: name, CSRF: value, Request: request, Decision: fieldDecision, Password: fieldPassword,
+		CSRFName: name, CSRF: value, Request: request, Decision: fieldDecision, Password: fieldPassword, Exposed: p.exposed(r, request),
 	})
 }
 
@@ -292,9 +319,9 @@ func (p *Provider) decide(w http.ResponseWriter, r *http.Request) {
 		p.message(w, r, http.StatusRequestEntityTooLarge, "The form could not be read", "Go back to the app you came from and press Connect again.")
 		return
 	}
-	request, err := ParseRequest(r.PostForm)
+	request, err := p.cfg.PlainHTTP.ParseRequest(r.PostForm)
 	if err != nil {
-		p.message(w, r, http.StatusBadRequest, "This link is not complete", "Go back to the app you came from and press Connect again.")
+		p.malformed(w, r, r.PostForm)
 		return
 	}
 	member, ok := p.cfg.Member(r)
@@ -307,8 +334,12 @@ func (p *Provider) decide(w http.ResponseWriter, r *http.Request) {
 		p.approval(w, r, http.StatusForbidden, request, member, "This page has expired. Try again.")
 		return
 	}
-	at, err := Origin(r.Header.Get("Origin"))
+	at, err := p.cfg.PlainHTTP.Origin(r.Header.Get("Origin"))
 	if err != nil {
+		if advice := homeAdviceFor(p.cfg.App, r.Header.Get("Origin")); advice != "" {
+			p.unencrypted(w, r, advice)
+			return
+		}
 		p.message(w, r, http.StatusBadRequest, "Your browser did not say where this page is", "Open "+p.name()+" over HTTPS and press Connect again.")
 		return
 	}
@@ -521,6 +552,8 @@ type approvalView struct {
 	CSRFName, CSRF            string
 	Request                   Request
 	Decision, Password        string
+	// Exposed warns that others on the network could read the connection.
+	Exposed bool
 	// Title and Message make a page without a form.
 	Title, Message string
 }

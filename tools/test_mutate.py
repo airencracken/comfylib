@@ -271,6 +271,48 @@ class MutateTest(unittest.TestCase):
         copied = sorted(str(p.relative_to(destination)) for p in destination.rglob("*") if p.is_file())
         self.assertEqual(copied, ["cmd/app/main.go", "go.mod", "internal/data/keep.go"])
 
+    def test_each_job_reuses_its_directory_with_a_fresh_copy(self):
+        base = Path(self.temporary.name) / "base"
+        runner, seen = mutate.Runner(FIXTURE, base, 1), []
+
+        def mutated_test(checkout, tested):
+            seen.append((checkout, (checkout / "litter").exists(), (checkout / tested["file"]).read_text(encoding="utf-8")))
+            (checkout / "litter").write_text("left behind", encoding="utf-8")
+            return mutate.subprocess.CompletedProcess([], 1, "--- FAIL: x", "")
+        with patch.object(mutate, "go_test", side_effect=mutated_test):
+            for after in ("return a - b", "return a * b"):
+                self.assertTrue(runner.run_entry(entry(after=after))[0])
+        self.assertEqual([checkout for checkout, _, _ in seen], [base / "job-0"] * 2)
+        self.assertEqual([litter for _, litter, _ in seen], [False, False])
+        self.assertIn("return a - b", seen[0][2])
+        self.assertNotIn("return a - b", seen[1][2])
+
+    def test_an_unmutated_test_runs_once_for_each_environment(self):
+        runner, runs = mutate.Runner(FIXTURE, Path(self.temporary.name) / "base", 2), []
+        original = runner.baseline
+
+        def counted(checkout, tested):
+            runs.append(tested["run"])
+            return original(checkout, tested)
+        entries = [entry(), entry(), entry(env={"FIXTURE": "1"}), entry(run="^TestMissing$")]
+        with patch.object(runner, "baseline", side_effect=counted):
+            results = [runner.run_entry(each) for each in entries]
+        self.assertEqual(runs, ["^TestAdd$", "^TestAdd$", "^TestMissing$"])
+        self.assertEqual([ok for ok, _ in results], [True, True, True, False])
+        self.assertIn("NO TESTS", results[3][1])
+
+    def test_a_test_that_already_fails_proves_nothing(self):
+        root = Path(self.temporary.name) / "broken"
+        mutate.copy_tree(FIXTURE, root)
+        source = root / "fixture.go"
+        source.write_text(source.read_text(encoding="utf-8").replace("return a + b", "return a + b + 1"), encoding="utf-8")
+        failing = entry(before="return a + b + 1", after="return a - b")
+        ok, message = mutate.Runner(root, Path(self.temporary.name) / "one", 1).run_entry(failing)
+        self.assertEqual((ok, message.split(":")[0]), (False, "BASELINE FAILED"))
+        source.write_text("package fixture\nfunc broken( {", encoding="utf-8")
+        ok, message = mutate.Runner(root, Path(self.temporary.name) / "two", 1).run_entry(entry())
+        self.assertEqual((ok, message.split(":")[0]), (False, "BASELINE FAILED"))
+
     def test_go_environment_isolates_the_copy(self):
         env = mutate.go_env(entry())
         self.assertEqual(env["GOWORK"], "off")
@@ -296,6 +338,12 @@ CHECK_MUTATIONS = (
      "test_adversarial_shard_specs_are_rejected"),
     ("shards are plain decimal numbers", "SHARD.fullmatch(text)", "SHARD.match(text)",
      "test_adversarial_shard_specs_are_rejected"),
+    ("every mutation gets a fresh copy", "                shutil.rmtree(slot)\n            copy_tree(self.root, slot)",
+     "                pass\n            shutil.copytree(self.root, slot, dirs_exist_ok=True)", "test_each_job_reuses_its_directory_with_a_fresh_copy"),
+    ("the unmutated test must pass", 'if verdict(baseline) != "passed":', "if False:",
+     "test_a_test_that_already_fails_proves_nothing"),
+    ("unmutated results are kept apart by environment", 'entry["run"], tuple(sorted(entry.get("env", {}).items())))', 'entry["run"])',
+     "test_an_unmutated_test_runs_once_for_each_environment"),
     ("check runs no tests", "        return check_main(args)\n", "        pass\n",
      "test_check_accepts_tables_that_fit_without_running_tests"),
 )

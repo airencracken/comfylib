@@ -16,6 +16,11 @@ instead of a test, is reported. The same test must pass on an unmutated copy
 first, so a failure is known to come from the mutation. The real tree is
 never modified.
 
+Go reuses a build only when it happens in the same directory, so each job
+puts its copies, one after another, in a directory of its own: a mutation then
+rebuilds just the package it changes. The unmutated tests are built once per
+package, and each runs once however many entries name it.
+
 --check runs no tests. It confirms in about a second that every entry still
 fits the tree: the file exists, `before` occurs exactly once and differs from
 `after`, and `run` names exactly one test (`^TestName$`, optionally followed
@@ -34,11 +39,13 @@ import concurrent.futures
 import json
 import os
 from pathlib import Path
+import queue
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 
 # Skipped at the top of the tree: VCS data, workspace files that would point
 # the copy at other checkouts, and local data directories.
@@ -206,13 +213,18 @@ def go_env(entry):
     return env
 
 
-def go_test(checkout, entry):
-    command = ["go", "test", "-count=1", "-timeout=" + TEST_TIMEOUT, "-run", entry["run"], entry["package"]]
+def execute(command, directory, env):
     try:
-        return subprocess.run(command, cwd=checkout, env=go_env(entry), text=True, encoding="utf-8", errors="replace",
+        return subprocess.run(command, cwd=directory, env=env, text=True, encoding="utf-8", errors="replace",
                               capture_output=True, timeout=PROCESS_TIMEOUT, check=False)
     except subprocess.TimeoutExpired as error:
         return subprocess.CompletedProcess(command, -1, error.stdout or "", "go test did not finish")
+
+
+def go_test(checkout, entry):
+    """Build and run an entry's test. The app's own checks vet the code."""
+    return execute(["go", "test", "-count=1", "-vet=off", "-ldflags=-s -w", "-gcflags=-N -l", "-timeout=" + TEST_TIMEOUT,
+                    "-run", entry["run"], entry["package"]], checkout, go_env(entry))
 
 
 def verdict(result):
@@ -225,20 +237,81 @@ def verdict(result):
     return "broken"
 
 
-def run_entry(root, entry):
-    """Return (ok, message) for one mutation, tested in its own copy."""
-    with tempfile.TemporaryDirectory(prefix="mutate-") as temporary:
-        checkout = Path(temporary) / "source"
-        copy_tree(root, checkout)
-        baseline = go_test(checkout, entry)
+class Once:
+    """Remember what make returned for each key; make runs once per key."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.results = {}
+
+    def get(self, key, make):
+        with self.lock:
+            mine = key not in self.results
+            future = self.results.setdefault(key, concurrent.futures.Future())
+        if mine:
+            try:
+                future.set_result(make())
+            except BaseException as error:
+                future.set_exception(error)
+        return future.result()
+
+
+class Runner:
+    """Test entries in copies of root kept under base, jobs at a time."""
+
+    def __init__(self, root, base, jobs):
+        self.root, self.base = root, Path(base)
+        self.original = self.base / "original"
+        copy_tree(root, self.original)
+        self.binaries, self.baselines = Once(), Once()
+        self.slots = queue.SimpleQueue()
+        for number in range(jobs):
+            self.slots.put(self.base / "job-{}".format(number))
+
+    def build(self, entry, number):
+        """Build a package's unmutated tests; return (program, go's result)."""
+        program = self.base / "tests-{}".format(number)
+        return program, execute(["go", "test", "-c", "-vet=off", "-ldflags=-s -w", "-gcflags=-N -l", "-o", str(program), entry["package"]],
+                                self.original, go_env(entry))
+
+    def baseline(self, checkout, entry):
+        """Run an entry's test on the unmutated copy, as go test would."""
+        env = tuple(sorted(entry.get("env", {}).items()))
+        program, built = self.binaries.get((entry["package"], env), lambda: self.build(entry, len(self.binaries.results)))
+        if built.returncode != 0:
+            return built
+        if not program.exists():  # go test -c writes nothing for a package without tests
+            return subprocess.CompletedProcess([], 0, "no tests to run", "")
+        directory = checkout / entry["package"]
+        return execute([str(program), "-test.count=1", "-test.timeout=" + TEST_TIMEOUT, "-test.run=" + entry["run"]],
+                       directory, dict(go_env(entry), PWD=str(directory)))
+
+    def run_entry(self, entry):
+        """Return (ok, message) for one mutation, tested in its own copy."""
+        slot = self.slots.get()
+        try:
+            if slot.exists():
+                shutil.rmtree(slot)
+            copy_tree(self.root, slot)
+            return self.check(slot, entry)
+        finally:
+            self.slots.put(slot)
+
+    def check(self, checkout, entry):
+        key = (entry["package"], entry["run"], tuple(sorted(entry.get("env", {}).items())))
+        baseline = self.baselines.get(key, lambda: self.baseline(checkout, entry))
         if verdict(baseline) != "passed":
             return False, "BASELINE FAILED: {}\n{}{}".format(entry["name"], baseline.stdout, baseline.stderr)
-        if "no tests to run" in baseline.stdout:
+        if "no tests to run" in baseline.stdout + baseline.stderr:
             return False, "NO TESTS: {} selects nothing with -run {}".format(entry["name"], entry["run"])
         path = checkout / entry["file"]
         source = path.read_text(encoding="utf-8")
         path.write_text(source.replace(entry["before"], entry["after"], 1), encoding="utf-8")
-        result = go_test(checkout, entry)
+        return judge(entry, go_test(checkout, entry))
+
+
+def judge(entry, result):
+    """Return (ok, message) for a mutated test run."""
     outcome = verdict(result)
     if outcome == "failed":
         return True, "PASS: regression rejects broken " + entry["name"]
@@ -305,8 +378,9 @@ def main(argv=None):
             print("{}: {} -run {} ({})".format(entry["name"], entry["package"], entry["run"], entry["file"]))
         return 0
     failures = 0
-    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
-        for ok, message in pool.map(lambda entry: run_entry(root, entry), entries):
+    jobs = max(1, args.jobs)
+    with tempfile.TemporaryDirectory(prefix="mutate-") as base, concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+        for ok, message in pool.map(Runner(root, base, jobs).run_entry, entries):
             print(message, flush=True)
             failures += not ok
     if failures:

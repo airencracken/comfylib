@@ -26,6 +26,7 @@ TOOLS = {
     'password-cli': 'check_password_cli.py',
     'metrics-browser': 'check_metrics.py',
     'mutate': 'mutate.py',
+    'race': 'race.py',
     'container-release': 'containers/release.py',
     'container-registry': 'containers/check_registry.py',
 }

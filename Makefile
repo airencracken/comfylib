@@ -57,6 +57,7 @@ test-mutations: ## Check that regression tests reject every mutation in mutation
 
 test-engine: ## Self-test the mutation engine
 	python3 tools/test_mutate.py
+	python3 tools/test_race.py
 
 fuzz-smoke: ## Run every fuzz target for FUZZTIME (default 10s)
 	sh tools/fuzz.sh "$(FUZZTIME)"

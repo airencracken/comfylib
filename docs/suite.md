@@ -100,6 +100,7 @@ python3 scripts/comfy.py suite-deployment
 python3 scripts/comfy.py release-dispatch
 python3 scripts/comfy.py test-containers
 python3 scripts/comfy.py mutate scripts/mutations/example.json
+python3 scripts/comfy.py race --shard 0/3
 python3 scripts/comfy.py scan-artifacts dist/app_linux_amd64.tar.gz --scanner /path/to/govulncheck
 python3 scripts/comfy.py container-release build --arch amd64 --revision COMMIT
 ```

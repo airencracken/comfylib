@@ -1,7 +1,9 @@
 # Release notes
 
-## Unreleased
+## 0.22.1
 
+- `mutate` is about twice as fast and fills the Go build cache far more slowly. Each job keeps its copies in one directory, so Go rebuilds only the package a mutation changes, and an unmutated test runs once however many entries name it. Every mutation still gets a fresh copy.
+- `race` runs every Go test under the race detector in several processes at once, and `--shard I/N` spreads them over CI jobs. A package whose tests run one at a time no longer leaves the other processors idle.
 - Release checks try again when GitHub or a registry refuses a download, up to five times over about five minutes. A missing file, a bad checksum or a failed build still fails at once.
 - `release-dispatch` checks workflows that skip tests on a release tag: only when the same commit passed on `master`, and only tests, never the steps that build, check or publish.
 

@@ -1,5 +1,10 @@
 # Release notes
 
+## Unreleased
+
+- Release checks try again when GitHub or a registry refuses a download, up to five times over about five minutes. A missing file, a bad checksum or a failed build still fails at once.
+- `release-dispatch` checks workflows that skip tests on a release tag: only when the same commit passed on `master`, and only tests, never the steps that build, check or publish.
+
 ## 0.22.0
 
 - Owners can see when automatic backups have stopped. `autobackup.Status.Warning` returns what is wrong, when the last good backup was made, the likely cause and the setting to change, once a failure has outlasted several retries, or at once for a full disk or a size limit. `admin.BackupNotice` is the short version for an app's front page and `admin.BackupDetails` the full one for settings; both render nothing while backups work or are turned off. They replace `Status.Summary` and `FailureSummary`. `comfy-doctor` reports stopped backups too.

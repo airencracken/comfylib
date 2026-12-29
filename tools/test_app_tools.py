@@ -157,7 +157,7 @@ class ConsumerTests(unittest.TestCase):
 
 class SharedContainerTests(unittest.TestCase):
     def test_archive_schema_publication_atomicity_properties_and_mutations(self):
-        names = ['test_release.' + name for name in ('ArchiveTests', 'SavedImageTests', 'PublishTests', 'MutationTests', 'BackupTests')]
+        names = ['test_release.' + name for name in ('ArchiveTests', 'SavedImageTests', 'DownloadTests', 'PublishTests', 'MutationTests', 'BackupTests')]
         names += ['test_release.ConfigurationTests.test_schema_rejects_unknown_fields_types_and_adversarial_values',
                   'test_release.ConfigurationTests.test_version_properties_and_adversarial_inputs', 'test_command_lifecycle.UpgradeTests']
         for name in app.APPS:

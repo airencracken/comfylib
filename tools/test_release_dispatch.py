@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Contracts for rebuilding immutable release tags with the current workflow."""
 from pathlib import Path
-import os,re,subprocess,tempfile,textwrap,unittest
+import json,os,re,shutil,subprocess,tempfile,textwrap,unittest
 ROOT=Path(os.environ.get("COMFYWARE_APP_ROOT", Path(__file__).resolve().parents[1])).resolve()
 WORKFLOW=ROOT/'.github/workflows/release.yml'
 
@@ -68,6 +68,80 @@ class DispatchTests(unittest.TestCase):
                     'go-version: "1.25.20"','go-version: "1.26.12 "','go-version: "1.26.012"','go-version: "１.26.12"','go-version: "1.26.12"x',
                     'go-version: "1.26.12\n"','go-version-file: go.mod'):
             self.assertFalse(patched_go(bad),bad)
+
+
+SKIP="if: needs.passed.outputs.before != 'true'"
+# What a release must do every time, whatever passed before.
+ALWAYS=('goreleaser','upload-artifact','govulncheck','release-preflight','check-artifacts','check_artifacts','scan-artifacts',
+        'merge-base','gh release','test-deb','test_deb','uses:','git diff --exit-code')
+
+
+def jobs(text):
+    """The workflow's jobs by name, each with its own lines."""
+    parts=re.split(r'^  ([a-z][a-z0-9_-]*):\n',text[text.index('\njobs:\n')+7:],flags=re.M)
+    return dict(zip(parts[1::2],parts[2::2]))
+
+
+def skip_problems(text):
+    """Why a workflow that skips tests after an earlier pass is unsafe, if it is."""
+    problems=[];found=jobs(text)
+    for name,body in found.items():
+        if name=='passed' or 'needs.passed' not in body:continue
+        if not re.search(r'^    needs: passed$',body,re.M):problems.append(name+' does not wait for the lookup')
+        if name in ('packages','containers','browser','publish'):problems.append(name+' may never be skipped')
+        if body.count('needs.passed')!=body.count('        '+SKIP+'\n'):problems.append(name+' has another condition, or skips a whole job')
+        for step in re.split(r'^      - ',body,flags=re.M)[1:]:
+            if SKIP in step:problems+=[name+' skips '+word for word in ALWAYS if word in step]
+    return problems
+
+
+class EarlierPassTests(unittest.TestCase):
+    """A tag may skip the tests only when the same commit passed them on master."""
+    def setUp(self):
+        self.text=WORKFLOW.read_text()
+        if '\n  passed:\n' not in self.text:self.skipTest('this workflow runs every test every time')
+        body=jobs(self.text)['passed']
+        self.script=textwrap.dedent(re.search(r'^        run: \|\n((?:          .*\n|\n)+)',body,re.M)[1])
+        self.run_={'head_sha':'a'*40,'head_branch':'master','event':'push','conclusion':'success','status':'completed'}
+    def look(self,runs,script=None,**env):
+        if shutil.which('jq') is None:self.skipTest('jq is unavailable')
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);(root/'runs').write_text(runs if isinstance(runs,str) else json.dumps({'workflow_runs':runs}))
+            stub=root/'gh';stub.write_text('#!/bin/sh\nprintf "%s\\n" "$2" > "$FIXTURE/asked"\n[ "$3" = --jq ] || exit 9\njq -r "$4" "$FIXTURE/runs"\n');stub.chmod(0o755)
+            result=subprocess.run(['bash','--noprofile','--norc','-c',script or self.script],capture_output=True,text=True,env=os.environ|{
+                'PATH':directory+':'+os.environ['PATH'],'FIXTURE':directory,'GITHUB_OUTPUT':str(root/'out'),'GITHUB_REPOSITORY':'example/app',
+                'GITHUB_EVENT_NAME':'push','GITHUB_REF':'refs/tags/v1.2.3','GITHUB_SHA':'a'*40}|env)
+            self.assertEqual(result.returncode,0,result.stderr)
+            asked=(root/'asked').read_text() if (root/'asked').exists() else ''
+            return (root/'out').read_text(),asked
+    def test_a_tag_on_a_commit_that_passed_on_master_skips(self):
+        out,asked=self.look([self.run_])
+        self.assertEqual(out,'before=true\n')
+        self.assertTrue(asked.startswith('repos/example/app/actions/workflows/release.yml/runs?'),asked)
+        self.assertIn('head_sha='+'a'*40,asked)
+    def test_anything_else_runs_every_test(self):
+        for change in ({'head_sha':'b'*40},{'head_branch':'v1.2.3'},{'head_branch':'feature'},{'event':'pull_request'},{'event':'workflow_dispatch'},
+                       {'conclusion':'failure'},{'conclusion':'cancelled'},{'conclusion':None}):
+            with self.subTest(change=change):self.assertEqual(self.look([self.run_|change])[0],'before=false\n')
+        for answer in ([],'','not json','{}','{"message":"Not Found"}'):
+            with self.subTest(answer=answer):self.assertEqual(self.look(answer)[0],'before=false\n')
+    def test_only_a_pushed_release_tag_looks(self):
+        for env in ({'GITHUB_REF':'refs/heads/master'},{'GITHUB_REF':'refs/heads/v1.2.3'},{'GITHUB_REF':'refs/pull/1/merge'},
+                    {'GITHUB_EVENT_NAME':'workflow_dispatch'},{'GITHUB_EVENT_NAME':'pull_request'}):
+            with self.subTest(env=env):self.assertEqual(self.look([self.run_],**env),('before=false\n',''))
+    def test_lookup_mutations_are_caught(self):
+        for before,change in (('.head_sha == env.GITHUB_SHA',{'head_sha':'b'*40}),('.head_branch == "master"',{'head_branch':'v1.2.3'}),
+                              ('.conclusion == "success"',{'conclusion':'failure'}),('.event == "push"',{'event':'pull_request'})):
+            with self.subTest(before=before):
+                self.assertEqual(self.script.count(before),1)
+                self.assertEqual(self.look([self.run_|change],self.script.replace(before,'true'))[0],'before=true\n')
+    def test_only_tests_are_skipped(self):
+        self.assertEqual(skip_problems(self.text),[])
+        self.assertIn(SKIP,self.text)
+        for name in ('make release-preflight','goreleaser check'):
+            at=self.text.rindex('      - ',0,self.text.index(name));line=self.text.index('\n',at)+1
+            self.assertNotEqual(skip_problems(self.text[:line]+'        '+SKIP+'\n'+self.text[line:]),[],name)
+        self.assertNotEqual(skip_problems(self.text.replace('    needs: passed\n','',1)),[])
 
 
 # The oldest release on each Go line with the standard library fixes the

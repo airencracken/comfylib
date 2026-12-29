@@ -7,6 +7,7 @@ exact tested image between jobs; publication never rebuilds it.
 """
 import argparse
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -15,6 +16,9 @@ import subprocess
 import tarfile
 import tempfile
 import sys
+import time
+import urllib.error
+import urllib.request
 
 ROOT = Path(os.environ.get("COMFYWARE_APP_ROOT", Path.cwd())).resolve()
 ARCHES = ("amd64", "arm64")
@@ -28,6 +32,47 @@ def run(*args, **kwargs):
         print(error.stdout or "")
         print(error.stderr or "")
         raise
+
+
+# Registries and GitHub refuse downloads when too many come from one address,
+# which hosted runners share with strangers. Those refusals pass by waiting.
+DELAYS = (10, 30, 90, 180)
+REFUSED = ("toomanyrequests", "too many requests", "tls handshake timeout", "i/o timeout",
+           "connection reset by peer", "503 service unavailable", "502 bad gateway")
+
+
+def patiently(action, refused, delays=DELAYS):
+    """Try action again after each delay while it fails in a way refused accepts."""
+    for delay in delays:
+        try:
+            return action()
+        except Exception as error:
+            if not refused(error):
+                raise
+            print(f"Download refused; trying again in {delay} seconds: {error}", file=sys.stderr, flush=True)
+            time.sleep(delay)
+    return action()
+
+
+def fetch(url):
+    """Download url. A missing file fails at once; a refusal is tried again."""
+    def refused(error):
+        if isinstance(error, urllib.error.HTTPError):
+            return error.code in (403, 408, 429) or error.code >= 500
+        return isinstance(error, (urllib.error.URLError, http.client.HTTPException, TimeoutError, ConnectionError))
+
+    def download():
+        with urllib.request.urlopen(url, timeout=120) as response:
+            return response.read()
+    return patiently(download, refused)
+
+
+def pulling(*args, **kwargs):
+    """Run a docker command that only pulls or builds, so repeating it is safe."""
+    def refused(error):
+        text = (getattr(error, "stderr", None) or "").lower()
+        return isinstance(error, subprocess.CalledProcessError) and any(word in text for word in REFUSED)
+    return patiently(lambda: run(*args, **kwargs), refused)
 
 
 def config(root=ROOT):
@@ -146,12 +191,12 @@ def build(cfg, arch, dist, output, revision, root=ROOT):
         context = Path(temporary) / "context"
         release = stage(dist, context, cfg["app"], arch)
         image = f"{cfg['app']}:tested-{arch}"
-        run("docker", "build", "--platform", f"linux/{arch}", "--provenance=false",
+        pulling("docker", "build", "--platform", f"linux/{arch}", "--provenance=false",
             "-f", str(root / "Dockerfile.release"), "--build-arg", f"VERSION={release}",
             "--build-arg", f"REVISION={revision}", "-t", image, str(context))
         run(sys.executable, str(Path(__file__).with_name("command_lifecycle.py" if cfg["lifecycle"] == "commands" else "lifecycle.py")), "--image", image,
             "--version", release, "--binary", str(context / "bin" / cfg["app"]),
-            "--upgrade", timeout=600)
+            "--upgrade", timeout=1000)  # leaves room for refused downloads
         archive = output / f"image-{arch}.tar"
         run("docker", "save", "-o", str(archive), image)
         image_id = saved_config(archive, image)

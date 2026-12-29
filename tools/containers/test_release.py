@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import contextlib
 import hashlib
+import http.client
 import importlib.util
 import io
 import json
@@ -12,6 +14,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+import urllib.error
 from unittest.mock import patch
 
 import release
@@ -374,6 +377,66 @@ class PublishTests(unittest.TestCase):
             self.assertIsNone(release.remote_images("ghcr.io/example/image:v1.2.3"))
 
 
+class DownloadTests(unittest.TestCase):
+    def attempts(self, results, action):
+        """Run action against scripted results; return its outcome, tries and waits."""
+        results, waits = list(results), []
+
+        def next_result(*args, **kwargs):
+            result = results.pop(0)
+            if isinstance(result, Exception):
+                raise result
+            return result
+        with patch.object(release.urllib.request, "urlopen", side_effect=next_result) as opened, \
+                patch.object(release, "run", side_effect=next_result) as ran, \
+                patch.object(release.time, "sleep", side_effect=waits.append), \
+                contextlib.redirect_stderr(io.StringIO()):
+            try:
+                outcome = action()
+            except Exception as error:
+                outcome = error
+        return outcome, opened.call_count + ran.call_count, waits
+
+    def http(self, code):
+        return urllib.error.HTTPError("https://example.org/file", code, "refused", {}, io.BytesIO())
+
+    def docker(self, message):
+        return subprocess.CalledProcessError(125, ["docker"], stderr=message)
+
+    def test_refused_downloads_are_tried_again_until_they_work(self):
+        for refusal in (self.http(403), self.http(429), self.http(503), urllib.error.URLError("reset"),
+                        TimeoutError(), ConnectionResetError(), http.client.IncompleteRead(b"half")):
+            with self.subTest(refusal=refusal):
+                outcome = self.attempts([refusal, refusal, io.BytesIO(b"archive")], lambda: release.fetch("https://example.org/file"))
+                self.assertEqual(outcome, (b"archive", 3, [10, 30]))
+
+    def test_a_missing_or_unauthorized_file_fails_at_once(self):
+        for code in (400, 401, 404, 410):
+            outcome, tries, waits = self.attempts([self.http(code)] * 9, lambda: release.fetch("https://example.org/file"))
+            self.assertEqual((outcome.code, tries, waits), (code, 1, []))
+
+    def test_tries_are_bounded_and_the_refusal_is_reported(self):
+        outcome, tries, waits = self.attempts([self.http(403)] * 9, lambda: release.fetch("https://example.org/file"))
+        self.assertEqual((outcome.code, tries, waits), (403, 5, list(release.DELAYS)))
+        outcome, tries, _ = self.attempts([self.docker("toomanyrequests: Data limit exceeded")] * 9, lambda: release.pulling("docker", "pull", "x"))
+        self.assertIsInstance(outcome, subprocess.CalledProcessError)
+        self.assertEqual(tries, 5)
+
+    def test_only_a_refused_pull_is_repeated(self):
+        limit = self.docker("docker: Error response from daemon: toomanyrequests: Data limit exceeded")
+        self.assertEqual(self.attempts([limit, "pulled"], lambda: release.pulling("docker", "pull", "x")), ("pulled", 2, [10]))
+        for message in ("manifest unknown", "failed to solve: process did not complete", "unauthorized: denied", "", None):
+            with self.subTest(message=message):
+                outcome, tries, waits = self.attempts([self.docker(message)] * 9, lambda: release.pulling("docker", "build", "."))
+                self.assertIsInstance(outcome, subprocess.CalledProcessError)
+                self.assertEqual((tries, waits), (1, []))
+
+    def test_previous_release_downloads_go_through_the_patient_path(self):
+        source = Path(lifecycle.__file__).read_text()
+        self.assertIn('write_bytes(fetch(f"{base}/{name}"))', source)
+        self.assertNotIn("urlopen", source)
+
+
 class MutationTests(unittest.TestCase):
     def test_regression_tests_kill_deliberate_publication_and_archive_defects(self):
         mutations = (
@@ -383,6 +446,12 @@ class MutationTests(unittest.TestCase):
              'PublishTests.test_existing_tag_is_idempotent_only_for_identical_tested_images'),
             ("tested artifact identity", 'local_config(item["image"]) != item["id"]', 'False',
              'PublishTests.test_missing_or_mismatched_architecture_prevents_all_registry_writes'),
+            ("missing files fail at once", "error.code in (403, 408, 429) or error.code >= 500", "True",
+             'DownloadTests.test_a_missing_or_unauthorized_file_fails_at_once'),
+            ("only refused pulls repeat", "isinstance(error, subprocess.CalledProcessError) and any(word in text for word in REFUSED)", "True",
+             'DownloadTests.test_only_a_refused_pull_is_repeated'),
+            ("tries are bounded", "DELAYS = (10, 30, 90, 180)", "DELAYS = (10, 30, 90, 180, 10)",
+             'DownloadTests.test_tries_are_bounded_and_the_refusal_is_reported'),
         )
         original = Path(release.__file__).read_text()
         with tempfile.TemporaryDirectory() as temporary:

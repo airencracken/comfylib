@@ -9,18 +9,16 @@ import sqlite3
 import subprocess
 import tempfile
 import time
-import urllib.request
 import uuid
 
-from release import ROOT, config, run, stage, version
+from release import ROOT, config, fetch, run, stage, version
 
 
 def download_previous(cfg, arch, directory):
     app, previous = cfg["app"], version(cfg["previous"])
     base = f"https://github.com/airencracken/{app}/releases/download/v{previous}"
     for name in (f"{app}_{previous}_linux_{arch}.tar.gz", f"{app}_{previous}_checksums.txt"):
-        with urllib.request.urlopen(f"{base}/{name}", timeout=120) as response:
-            (directory / name).write_bytes(response.read())
+        (directory / name).write_bytes(fetch(f"{base}/{name}"))
     target = directory / "previous"
     stage(directory, target, app, arch)
     return target / "bin" / app

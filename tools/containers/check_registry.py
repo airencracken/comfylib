@@ -11,7 +11,7 @@ import tempfile
 import time
 import uuid
 
-from release import ARCHES, config, publish, remote_images, run, saved_config
+from release import ARCHES, config, publish, pulling, remote_images, run, saved_config
 
 REGISTRY = "registry:3@sha256:01cd312e67026f06f5d89c3e133a4a9adc7cb9eeb9b1194e0b2954dfd770efd2"
 
@@ -22,6 +22,7 @@ def main():
     revision = "f" * 40
     tags = []
     try:
+        pulling("docker", "pull", "--quiet", REGISTRY)
         run("docker", "run", "-d", "--name", name, "-p", "127.0.0.1::5000", REGISTRY)
         binding = json.loads(run("docker", "inspect", name))[0]["NetworkSettings"]["Ports"]["5000/tcp"][0]
         registry = "localhost:" + binding["HostPort"]

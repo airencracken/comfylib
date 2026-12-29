@@ -73,16 +73,23 @@ func inspect(ctx context.Context, paths svcconfig.Paths, app string, probe bool)
 	if config.Interval == 0 {
 		return append(checks, Check{"Automatic backups", "Disabled in service settings.", true})
 	}
-	verified, err := autobackup.LastVerified(config.Directory)
+	return append(checks, checkBackups(config))
+}
+
+func checkBackups(config autobackup.Config) Check {
+	status, err := autobackup.ReadStatus(config)
+	verified := status.LastSuccess
+	warning := status.Warning(time.Now())
 	switch {
 	case err != nil && !errors.Is(err, os.ErrNotExist):
-		checks = append(checks, Check{"Automatic backups", "Could not read the saved backup status.", false})
+		return Check{"Automatic backups", "Could not read the saved backup status.", false}
+	case warning != nil:
+		return Check{"Automatic backups", strings.Join([]string{warning.Title + ".", warning.Last, warning.Cause, warning.Fix}, " "), false}
 	case verified.IsZero():
-		checks = append(checks, Check{"Automatic backups", "No successful backup is recorded yet.", false})
+		return Check{"Automatic backups", "No successful backup is recorded yet.", false}
 	default:
-		checks = append(checks, Check{"Automatic backups", "Last verified " + verified.UTC().Format(time.RFC3339) + ".", true})
+		return Check{"Automatic backups", "Last verified " + verified.UTC().Format(time.RFC3339) + ".", true}
 	}
-	return checks
 }
 
 func checkOrigin(ctx context.Context, raw string, probe bool) Check {

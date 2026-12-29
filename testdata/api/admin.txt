@@ -1,5 +1,9 @@
 package admin // import "github.com/airencracken/comfylib/admin"
 
+func BackupDetails(status autobackup.Status) (template.HTML, error)
+
+func BackupNotice(status autobackup.Status, settings string) (template.HTML, error)
+
 func Render(view View) (template.HTML, error)
 
 func RenderAccountSupport(timezone string, account AccountSupport) (template.HTML, error)

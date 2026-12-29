@@ -6,5 +6,13 @@
     "after": "return nil",
     "package": "./diagnostics",
     "run": "^TestProbeChecksOnlyHealthAndNeverFollowsRedirect$"
+  },
+  {
+    "name": "the doctor reports stopped backups",
+    "file": "diagnostics/diagnostics.go",
+    "before": "case warning != nil:",
+    "after": "case false && warning != nil:",
+    "package": "./diagnostics",
+    "run": "^TestStoppedBackupsFailTheCheck$"
   }
 ]

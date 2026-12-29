@@ -22,5 +22,29 @@
     "after": "len(data) > MaxBytes+1024",
     "package": "./brandimage",
     "run": "^TestRejectsAdversarialImages$"
+  },
+  {
+    "name": "a brief failure stays off the front page",
+    "file": "admin/backup.go",
+    "before": "\twarning := status.Warning(time.Now())\n\tif warning == nil {\n\t\treturn \"\", nil\n\t}",
+    "after": "\twarning := status.Warning(time.Now())\n\tif warning == nil {\n\t\twarning = &autobackup.Warning{}\n\t}",
+    "package": "./admin",
+    "run": "^TestBackupWarningPages$"
+  },
+  {
+    "name": "settings show a brief failure",
+    "file": "admin/backup.go",
+    "before": "status.Enabled && status.LastError != \"\"",
+    "after": "false",
+    "package": "./admin",
+    "run": "^TestBackupWarningPages$"
+  },
+  {
+    "name": "the operations page explains stopped backups",
+    "file": "admin/admin.go",
+    "before": "{{backupDetails .Backup}}\n",
+    "after": "",
+    "package": "./admin",
+    "run": "^TestSummaryEscapesValuesAndShowsOperationalStates$"
   }
 ]

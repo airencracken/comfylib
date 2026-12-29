@@ -12,14 +12,14 @@ import (
 )
 
 func TestSummaryEscapesValuesAndShowsOperationalStates(t *testing.T) {
-	view := Runtime("<script>secret</script>", autobackup.Status{Enabled: true, LastSuccess: time.Unix(1700000000, 0), LastError: "<img src=x onerror=alert(1)>"})
+	view := Runtime("<script>secret</script>", autobackup.Status{Enabled: true, LastAttempt: time.Unix(1700000000, 0), LastSuccess: time.Unix(1700000000, 0), LastError: "<img src=x onerror=alert(1)>"})
 	view.Metrics = []Metric{{Label: "Members", Value: 12}, {Label: "Storage", Value: 2048, Bytes: true}}
 	view.Items = append(view.Items, Item{Name: "Community sign-in", Status: "Disabled", Detail: "<script>run()</script>"})
 	html, err := Render(view)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Instance overview", "2 KiB", "Last verified backup", "Restart required", "Apply immediately", "Community sign-in", "&lt;script&gt;", "role=\"alert\"", autobackup.FailureSummary} {
+	for _, want := range []string{"Instance overview", "2 KiB", "Last verified backup", "Restart required", "Apply immediately", "Community sign-in", "&lt;script&gt;", "role=\"alert\"", "Automatic backups have stopped"} {
 		if !strings.Contains(string(html), want) {
 			t.Fatal("missing", want)
 		}

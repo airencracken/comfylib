@@ -45,6 +45,34 @@ func TestInspectRedactsSettingsAndReadsBackupWithoutWrites(t *testing.T) {
 	}
 }
 
+func TestStoppedBackupsFailTheCheck(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "data")
+	backup := filepath.Join(dir, "backups")
+	if err := os.MkdirAll(backup, 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TIDINGS_DATA_DIR", dir)
+	t.Setenv("TIDINGS_BASE_URL", "https://example.com")
+	for data, want := range map[string]string{
+		`{"version":1,"last_attempt":"2026-03-02T03:04:05Z","last_success":"2026-01-02T03:04:05Z","last_error":"/srv/secret failure"}`: "Automatic backups have stopped. The last good backup was made",
+		`{"version":1,"last_attempt":"2026-03-02T03:04:05Z","last_error":"/srv/secret failure"}`:                                       "Automatic backups aren't working. No backup has been made yet.",
+		`{"version":1,"last_attempt":"2026-01-02T03:04:05Z","last_success":"2026-01-02T03:04:05Z"}`:                                    "",
+		`{"version":7}`: "Could not read the saved backup status.",
+	} {
+		if err := os.WriteFile(filepath.Join(backup, ".automatic-backup.json"), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		checks, err := Inspect(t.Context(), "tidings", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := checks[len(checks)-1]
+		if got.OK != (want == "") || !strings.Contains(got.Note, want) || strings.Contains(got.Note, "secret") {
+			t.Errorf("%s: %+v", data, got)
+		}
+	}
+}
+
 func TestProbeChecksOnlyHealthAndNeverFollowsRedirect(t *testing.T) {
 	paths := make(chan string, 2)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

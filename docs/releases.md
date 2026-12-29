@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.22.0
+
+- Owners can see when automatic backups have stopped. `autobackup.Status.Warning` returns what is wrong, when the last good backup was made, the likely cause and the setting to change, once a failure has outlasted several retries, or at once for a full disk or a size limit. `admin.BackupNotice` is the short version for an app's front page and `admin.BackupDetails` the full one for settings; both render nothing while backups work or are turned off. They replace `Status.Summary` and `FailureSummary`. `comfy-doctor` reports stopped backups too.
+- A backup that hits a size limit or a full disk waits for the next scheduled backup instead of trying again every 15 minutes, since each try could copy gigabytes first. Restarting the service tries again after a minute.
+- `autobackuptest.CheckWarning` checks an app's pages: owners see the warning, members never do.
+- `autobackup.LimitError` says how large a backup would be. Return it from a snapshot that checks its own size.
+
 ## 0.21.0
 
 - `connect` lets a member give Overlook read-only access to another app with one approval, instead of copying a key. The app asks for the member's password and hands the browser a code that works once; the servers trade it for the key. `connecttest` checks an app's side. See [connecting apps](connect.md).

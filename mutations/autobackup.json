@@ -26,8 +26,8 @@
   {
     "name": "post-copy size bound",
     "file": "autobackup/archive.go",
-    "before": "if info.Size() > limit {\n\t\t\treturn errors.New(\"backup exceeds uncompressed copy cap\")",
-    "after": "if false {\n\t\t\treturn errors.New(\"backup exceeds uncompressed copy cap\")",
+    "before": "if info.Size() > limit {\n\t\t\treturn over",
+    "after": "if false {\n\t\t\treturn over",
     "package": "./autobackup",
     "run": "^TestHostileTreeAndDestination$"
   },
@@ -62,5 +62,125 @@
     "after": "c.Keep < 0",
     "package": "./autobackup",
     "run": "^TestConfigAdversarial$"
+  },
+  {
+    "name": "backups that are off never warn",
+    "file": "autobackup/warning.go",
+    "before": "!s.Enabled || s.LastError",
+    "after": "s.LastError",
+    "package": "./autobackup",
+    "run": "^TestWarningOnlyWhenBackupsHaveStopped$"
+  },
+  {
+    "name": "working backups never warn",
+    "file": "autobackup/warning.go",
+    "before": "s.LastError == \"\" || s.LastAttempt",
+    "after": "s.LastAttempt",
+    "package": "./autobackup",
+    "run": "^TestWarningOnlyWhenBackupsHaveStopped$"
+  },
+  {
+    "name": "no warning before the first try",
+    "file": "autobackup/warning.go",
+    "before": " || s.LastAttempt.IsZero() {",
+    "after": " {",
+    "package": "./autobackup",
+    "run": "^TestWarningOnlyWhenBackupsHaveStopped$"
+  },
+  {
+    "name": "a raised limit clears the warning",
+    "file": "autobackup/warning.go",
+    "before": "limit != nil && s.limitFor(limit) > limit.Limit",
+    "after": "false",
+    "package": "./autobackup",
+    "run": "^TestWarningOnlyWhenBackupsHaveStopped$"
+  },
+  {
+    "name": "a brief failure is not a warning",
+    "file": "autobackup/warning.go",
+    "before": "now.Before(s.LastSuccess.Add(s.Interval+overdueGrace))",
+    "after": "false",
+    "package": "./autobackup",
+    "run": "^TestWarningOnlyWhenBackupsHaveStopped$"
+  },
+  {
+    "name": "a lasting failure warns at once",
+    "file": "autobackup/warning.go",
+    "before": "!lasting(s.LastError) && now",
+    "after": "now",
+    "package": "./autobackup",
+    "run": "^TestWarningOnlyWhenBackupsHaveStopped$"
+  },
+  {
+    "name": "the grace ends",
+    "file": "autobackup/warning.go",
+    "before": "s.Interval+overdueGrace",
+    "after": "s.Interval+2*overdueGrace",
+    "package": "./autobackup",
+    "run": "^TestWarningOnlyWhenBackupsHaveStopped$"
+  },
+  {
+    "name": "a full disk is recognized",
+    "file": "autobackup/warning.go",
+    "before": "strings.Contains(text, \"disk is full\")",
+    "after": "false",
+    "package": "./autobackup",
+    "run": "^TestWarningExplainsWhatToDo$"
+  },
+  {
+    "name": "the archive limit names its own setting",
+    "file": "autobackup/warning.go",
+    "before": "if e.Archive {\n\t\treturn \"The",
+    "after": "if false {\n\t\treturn \"The",
+    "package": "./autobackup",
+    "run": "^TestWarningExplainsWhatToDo$"
+  },
+  {
+    "name": "the needed size is saved",
+    "file": "autobackup/warning.go",
+    "before": "if e.Need > 0 {\n\t\ttext",
+    "after": "if false {\n\t\ttext",
+    "package": "./autobackup",
+    "run": "^TestLimitErrorSurvivesBeingSaved$"
+  },
+  {
+    "name": "a size that overflows is refused",
+    "file": "autobackup/warning.go",
+    "before": "return n, err == nil",
+    "after": "return n, true || err == nil",
+    "package": "./autobackup",
+    "run": "^TestLimitErrorSurvivesBeingSaved$"
+  },
+  {
+    "name": "a lasting failure waits a whole interval",
+    "file": "autobackup/runner.go",
+    "before": "if lasting(r.state.LastError) {",
+    "after": "if false {",
+    "package": "./autobackup",
+    "run": "^TestLastingFailuresWaitForTheNextBackup$"
+  },
+  {
+    "name": "an oversized database is a limit",
+    "file": "autobackup/copy.go",
+    "before": "Need: pages * size",
+    "after": "Need: 0",
+    "package": "./autobackup",
+    "run": "^TestDatabaseLimitSaysHowMuchIsNeeded$"
+  },
+  {
+    "name": "the archive limit is raised with the copy limit",
+    "file": "autobackup/warning.go",
+    "before": "if value > s.MaxBytes {",
+    "after": "if value < 0 {",
+    "package": "./autobackup",
+    "run": "^TestWarningExplainsWhatToDo$"
+  },
+  {
+    "name": "a suggested limit cannot overflow",
+    "file": "autobackup/warning.go",
+    "before": "if n > math.MaxInt64/2 {",
+    "after": "if false {",
+    "package": "./autobackup",
+    "run": "^TestSuggestedLimitsFitTheData$"
   }
 ]

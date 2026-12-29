@@ -20,6 +20,7 @@ import (
 // Status is an owner-only operational view. It contains private paths and
 // errors and must never be put on a public health endpoint.
 type Status struct {
+	Name         string
 	Enabled      bool
 	Directory    string
 	Interval     time.Duration
@@ -31,18 +32,6 @@ type Status struct {
 	LastSuccess  time.Time
 	LastError    string
 	NextAttempt  time.Time
-}
-
-// FailureSummary is the owner-facing text for a failed backup.
-const FailureSummary = "The last backup failed. Check the server log."
-
-// Summary returns FailureSummary when the last attempt failed, or "". Show it
-// to owners; LastError holds the raw error, which the runner also logs.
-func (s Status) Summary() string {
-	if s.LastError == "" {
-		return ""
-	}
-	return FailureSummary
 }
 
 // ArchiveCap formats the retained archive limit for an owner page.
@@ -74,7 +63,8 @@ type Runner struct {
 
 // New loads private scheduling state without creating the destination. The
 // first backup starts one minute after startup; subsequent backups are due
-// relative to the last success. Failures retry after fifteen minutes.
+// relative to the last success. Failures retry after fifteen minutes, except
+// that a full disk or a size limit waits for the next scheduled backup.
 func New(c Config, snapshot Snapshot, logger *slog.Logger) (*Runner, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
@@ -86,7 +76,7 @@ func New(c Config, snapshot Snapshot, logger *slog.Logger) (*Runner, error) {
 		logger = slog.Default()
 	}
 	r := &Runner{config: c, snapshot: snapshot, logger: logger, startDelay: time.Minute, retryDelay: 15 * time.Minute}
-	r.state = Status{Enabled: c.Interval != 0, Directory: c.Directory, Interval: c.Interval, Keep: c.Keep, MaxBytes: c.MaxBytes, CopyMaxBytes: c.CopyMaxBytes}
+	r.state = newStatus(c)
 	if c.Interval != 0 {
 		state, err := loadState(c.Directory)
 		if err == nil {
@@ -97,6 +87,10 @@ func New(c Config, snapshot Snapshot, logger *slog.Logger) (*Runner, error) {
 		}
 	}
 	return r, nil
+}
+
+func newStatus(c Config) Status {
+	return Status{Name: c.Name, Enabled: c.Interval != 0, Directory: c.Directory, Interval: c.Interval, Keep: c.Keep, MaxBytes: c.MaxBytes, CopyMaxBytes: c.CopyMaxBytes}
 }
 
 // Status returns an independent copy safe for concurrent owner requests.
@@ -195,6 +189,9 @@ func (r *Runner) attempt(ctx context.Context) time.Time {
 	} else {
 		r.state.LastError = err.Error()
 		r.state.NextAttempt = now.Add(min(r.retryDelay, r.config.Interval))
+		if lasting(r.state.LastError) {
+			r.state.NextAttempt = now.Add(r.config.Interval)
+		}
 	}
 	saved := savedState{1, r.state.LastAttempt, r.state.LastSuccess, r.state.LastError}
 	next := r.state.NextAttempt

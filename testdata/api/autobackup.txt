@@ -1,7 +1,5 @@
 package autobackup // import "github.com/airencracken/comfylib/autobackup"
 
-const FailureSummary = "The last backup failed. Check the server log."
-
 func CheckDatabase(ctx context.Context, db *sql.DB, limit int64) error
 
 func CopyPrivate(ctx context.Context, source, destination string, limit int64) (err error)
@@ -23,6 +21,15 @@ func Load(name, dataDir string, lookup func(string) string) (Config, error)
 
 func (c Config) Validate() error
 
+type LimitError struct {
+	Archive bool
+	Limit   int64
+
+	Need int64
+}
+
+func (e *LimitError) Error() string
+
 type Runner struct {
 	// contains filtered or unexported fields
 }
@@ -36,6 +43,7 @@ func (r *Runner) Status() Status
 type Snapshot func(ctx context.Context, destination string, limit int64) error
 
 type Status struct {
+	Name         string
 	Enabled      bool
 	Directory    string
 	Interval     time.Duration
@@ -49,8 +57,17 @@ type Status struct {
 	NextAttempt  time.Time
 }
 
+func ReadStatus(c Config) (Status, error)
+
 func (s Status) ArchiveCap() string
 
 func (s Status) CopyCap() string
 
-func (s Status) Summary() string
+func (s Status) Warning(now time.Time) *Warning
+
+type Warning struct {
+	Title string
+	Last  string
+	Cause string
+	Fix   string
+}

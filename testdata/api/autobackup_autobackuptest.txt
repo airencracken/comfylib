@@ -1,0 +1,15 @@
+package autobackuptest // import "github.com/airencracken/comfylib/autobackup/autobackuptest"
+
+func CheckWarning(t testing.TB, app App)
+
+func Runner(t testing.TB, app, err string, age time.Duration) *autobackup.Runner
+
+type App struct {
+	Name string
+
+	Front, Settings []string
+
+	Use func(*autobackup.Runner)
+
+	Get func(owner bool, path string) string
+}

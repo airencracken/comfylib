@@ -95,6 +95,9 @@ html[data-density="compact"] .browse-controls { margin-bottom: .75rem; }
 .comfy-operations dt { font-weight: 600; }
 .comfy-operations dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .comfy-notice { padding: .75rem 1rem; border: 1px solid var(--comfy-border); border-inline-start: 4px solid var(--comfy-accent); border-radius: var(--comfy-radius-small); overflow-wrap: anywhere; }
+.comfy-notice[data-comfy-backup-warning] { margin-block: 1rem; }
+.comfy-notice[data-comfy-backup-warning] > p { margin: 0; }
+.comfy-notice[data-comfy-backup-warning] > p + p { margin-top: .5rem; }
 .comfy-notice-error { border-inline-start-color: var(--comfy-danger); }
 .comfy-admin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .comfy-confirm { padding: 1rem; border: 1px solid var(--comfy-border); border-radius: var(--comfy-radius); }

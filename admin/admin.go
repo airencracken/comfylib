@@ -148,7 +148,7 @@ func duration(d time.Duration) string {
 
 func percent(rate float64) string { return fmt.Sprintf("%.1f%%", rate*100) }
 
-var funcs = template.FuncMap{"metricValue": metricValue, "byteSize": byteSize, "latency": latency, "percent": percent, "utc": displaytime.New("UTC").Stamp}
+var funcs = template.FuncMap{"metricValue": metricValue, "byteSize": byteSize, "latency": latency, "percent": percent, "backupDetails": BackupDetails, "utc": displaytime.New("UTC").Stamp}
 
 var summaryTemplate = template.Must(template.New("admin").Funcs(funcs).Parse(`
 <div class="comfy-admin-dashboard" data-comfy-dashboard="1">
@@ -174,7 +174,7 @@ var summaryTemplate = template.Must(template.New("admin").Funcs(funcs).Parse(`
 <dl class="comfy-operations">{{range .Items}}<div><dt>{{.Name}}</dt><dd>{{.Status}}{{if .Detail}}<p>{{.Detail}}</p>{{end}}</dd></div>{{end}}
 <div><dt>Automatic backups</dt><dd>{{if .Backup.Enabled}}{{if .Backup.Running}}Running{{else}}Enabled{{end}}{{else}}Disabled{{end}}
 {{if not .Backup.LastSuccess.IsZero}}<p>Last verified backup: {{utc .Backup.LastSuccess}}</p>{{else if .Backup.Enabled}}<p>The first backup hasn't run yet.</p>{{end}}
-{{with .Backup.Summary}}<p class="comfy-notice comfy-notice-error" role="alert">{{.}}</p>{{end}}
+{{backupDetails .Backup}}
 {{if and .Backup.Enabled (not .Backup.NextAttempt.IsZero)}}<p>Next attempt: {{utc .Backup.NextAttempt}}</p>{{end}}</dd></div></dl>
 </section></div>`))
 

@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"io"
+	"math"
 	"os"
 )
 
@@ -21,9 +22,16 @@ func CheckDatabase(ctx context.Context, db *sql.DB, limit int64) error {
 		return err
 	}
 	if size <= 0 || pages < 0 || pages > limit/size {
-		return errors.New("database exceeds backup copy cap")
+		return databaseLimit(pages, size, limit)
 	}
 	return nil
+}
+
+func databaseLimit(pages, size, limit int64) error {
+	if size <= 0 || pages < 0 || pages > math.MaxInt64/size {
+		return errors.New("database reports an impossible size")
+	}
+	return &LimitError{Limit: limit, Need: pages * size}
 }
 
 // CopyPrivate copies a bounded regular file to a new private file. It refuses
@@ -46,7 +54,7 @@ func CopyPrivate(ctx context.Context, source, destination string, limit int64) (
 		return err
 	}
 	defer func() { err = errors.Join(err, w.Close()) }()
-	_, err = io.Copy(&cappedWriter{w, limit}, cancelReader{ctx, r})
+	_, err = io.Copy(&cappedWriter{w, limit, errors.New("backup file exceeds copy cap")}, cancelReader{ctx, r})
 	if err != nil {
 		return err
 	}

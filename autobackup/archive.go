@@ -106,6 +106,7 @@ func privateDirectory(path string) error {
 }
 
 func checkTree(ctx context.Context, root string, limit int64) error {
+	over := &LimitError{Limit: limit}
 	return filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -124,7 +125,7 @@ func checkTree(ctx context.Context, root string, limit int64) error {
 			return errors.New("snapshot contains a symlink or special file")
 		}
 		if info.Size() > limit {
-			return errors.New("backup exceeds uncompressed copy cap")
+			return over
 		}
 		limit -= info.Size()
 		return nil
@@ -134,11 +135,12 @@ func checkTree(ctx context.Context, root string, limit int64) error {
 type cappedWriter struct {
 	writer    io.Writer
 	remaining int64
+	over      error
 }
 
 func (w *cappedWriter) Write(p []byte) (int, error) {
 	if int64(len(p)) > w.remaining {
-		return 0, errors.New("backup exceeds archive byte cap")
+		return 0, w.over
 	}
 	n, err := w.writer.Write(p)
 	w.remaining -= int64(n)
@@ -157,7 +159,7 @@ func compress(ctx context.Context, data, stage string, limit int64) (m archiveMa
 	}
 	defer func() { err = errors.Join(err, file.Close()) }()
 	hash := sha256.New()
-	limited := &cappedWriter{writer: io.MultiWriter(file, hash), remaining: limit}
+	limited := &cappedWriter{writer: io.MultiWriter(file, hash), remaining: limit, over: &LimitError{Archive: true, Limit: limit}}
 	if lookupErr == nil {
 		err = compressZstd(ctx, zstd, data, limited)
 	} else {

@@ -1,0 +1,37 @@
+package smallnet // import "github.com/airencracken/comfylib/smallnet"
+
+var ErrDamaged = errors.New("the net file is damaged or belongs to another net")
+
+func AppendFloats(file []byte, values []float32) []byte
+
+func AppendTable(file []byte, values []float32, columns int) []byte
+
+func Bucket(clue string, rows uint32) uint32
+
+func Inflate(r io.Reader, limit int) ([]byte, error)
+
+type Reader struct {
+	// contains filtered or unexported fields
+}
+
+func NewReader(data []byte, header string) *Reader
+
+func (r *Reader) Bytes(n int) []byte
+
+func (r *Reader) Err() error
+
+func (r *Reader) Finish() error
+
+func (r *Reader) Floats(n int) []float32
+
+func (r *Reader) Table(rows, columns int) Table
+
+func (r *Reader) Uint32() uint32
+
+type Table struct {
+	// contains filtered or unexported fields
+}
+
+func (t Table) Row(row int, out []float32)
+
+func (t Table) Values() []float32

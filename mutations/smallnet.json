@@ -1,0 +1,186 @@
+[
+  {
+    "name": "a net file of another format is read",
+    "file": "smallnet/smallnet.go",
+    "before": "if string(r.Bytes(len(header))) != header {",
+    "after": "if false {",
+    "package": "./smallnet",
+    "run": "^TestDamagedFilesAreRefused$"
+  },
+  {
+    "name": "a net file that is too long is read",
+    "file": "smallnet/smallnet.go",
+    "before": "if len(r.data) != 0 {\n\t\tr.fail",
+    "after": "if false {\n\t\tr.fail",
+    "package": "./smallnet",
+    "run": "^TestDamagedFilesAreRefused$"
+  },
+  {
+    "name": "reading a net file goes past its end",
+    "file": "smallnet/smallnet.go",
+    "before": "if n < 0 || n > len(r.data) {",
+    "after": "if n < 0 {",
+    "package": "./smallnet",
+    "run": "^TestDamagedFilesAreRefused$"
+  },
+  {
+    "name": "a negative length is read",
+    "file": "smallnet/smallnet.go",
+    "before": "if n < 0 || n > len(r.data) {",
+    "after": "if n > len(r.data) {",
+    "package": "./smallnet",
+    "run": "^TestImpossibleSizesAreRefused$"
+  },
+  {
+    "name": "a failed read goes on",
+    "file": "smallnet/smallnet.go",
+    "before": "func (r *Reader) Bytes(n int) []byte {\n\tif n < 0 || n > len(r.data) {\n\t\tr.fail(\"it is too short\")\n\t}\n\tif r.err != nil {",
+    "after": "func (r *Reader) Bytes(n int) []byte {\n\tif n < 0 || n > len(r.data) {\n\t\tr.fail(\"it is too short\")\n\t\treturn nil\n\t}\n\tif false {",
+    "package": "./smallnet",
+    "run": "^TestImpossibleSizesAreRefused$"
+  },
+  {
+    "name": "the first failure is forgotten",
+    "file": "smallnet/smallnet.go",
+    "before": "if r.err == nil {\n\t\tr.err = fmt",
+    "after": "if true {\n\t\tr.err = fmt",
+    "package": "./smallnet",
+    "run": "^TestImpossibleSizesAreRefused$"
+  },
+  {
+    "name": "a count of floats wraps around",
+    "file": "smallnet/smallnet.go",
+    "before": "n > len(r.data)/4 {",
+    "after": "4*n > len(r.data) {",
+    "package": "./smallnet",
+    "run": "^TestImpossibleSizesAreRefused$"
+  },
+  {
+    "name": "values that are not numbers are read",
+    "file": "smallnet/smallnet.go",
+    "before": "math.IsNaN(v) || math.IsInf(v, 0) {\n\t\t\tr.fail",
+    "after": "math.IsInf(v, 0) {\n\t\t\tr.fail",
+    "package": "./smallnet",
+    "run": "^TestDamagedFilesAreRefused$"
+  },
+  {
+    "name": "endless values are read",
+    "file": "smallnet/smallnet.go",
+    "before": "math.IsNaN(v) || math.IsInf(v, 0) {\n\t\t\tr.fail",
+    "after": "math.IsNaN(v) {\n\t\t\tr.fail",
+    "package": "./smallnet",
+    "run": "^TestDamagedFilesAreRefused$"
+  },
+  {
+    "name": "the size of a table wraps around",
+    "file": "smallnet/smallnet.go",
+    "before": "rows > len(r.data)/(scaleSize+columns) {",
+    "after": "rows*(scaleSize+columns) > len(r.data) {",
+    "package": "./smallnet",
+    "run": "^TestImpossibleSizesAreRefused$"
+  },
+  {
+    "name": "a table without columns is read",
+    "file": "smallnet/smallnet.go",
+    "before": "columns < 1 || columns > len(r.data)",
+    "after": "columns < -9 || columns > len(r.data)",
+    "package": "./smallnet",
+    "run": "^TestImpossibleSizesAreRefused$"
+  },
+  {
+    "name": "negative rows are read",
+    "file": "smallnet/smallnet.go",
+    "before": "if rows < 0 || columns < 1",
+    "after": "if columns < 1",
+    "package": "./smallnet",
+    "run": "^TestImpossibleSizesAreRefused$"
+  },
+  {
+    "name": "a wrong scale is read",
+    "file": "smallnet/smallnet.go",
+    "before": "!(scale >= 0 && scale < maxScale) {",
+    "after": "scale < 0 {",
+    "package": "./smallnet",
+    "run": "^TestDamagedFilesAreRefused$"
+  },
+  {
+    "name": "a negative scale is read",
+    "file": "smallnet/smallnet.go",
+    "before": "!(scale >= 0 && scale < maxScale) {",
+    "after": "!(scale < maxScale) {",
+    "package": "./smallnet",
+    "run": "^TestDamagedFilesAreRefused$"
+  },
+  {
+    "name": "values lose their sign",
+    "file": "smallnet/smallnet.go",
+    "before": "scale * float32(int8(v))",
+    "after": "scale * float32(v)",
+    "package": "./smallnet",
+    "run": "^TestTheStoredFormNeverChanges$"
+  },
+  {
+    "name": "halves round away from zero",
+    "file": "smallnet/smallnet.go",
+    "before": "math.RoundToEven(",
+    "after": "math.Round(",
+    "package": "./smallnet",
+    "run": "^TestTheStoredFormNeverChanges$"
+  },
+  {
+    "name": "tiny rows overflow a byte",
+    "file": "smallnet/smallnet.go",
+    "before": "max(-math.MaxInt8, min(math.MaxInt8, small))",
+    "after": "small",
+    "package": "./smallnet",
+    "run": "^TestStoringATableLosesLittle$"
+  },
+  {
+    "name": "an uneven table is stored",
+    "file": "smallnet/smallnet.go",
+    "before": "if columns < 1 || len(values)%columns != 0 {",
+    "after": "if columns < 1 {",
+    "package": "./smallnet",
+    "run": "^TestMakersCannotWriteWhatReadersRefuse$"
+  },
+  {
+    "name": "a table that cannot be read is stored",
+    "file": "smallnet/smallnet.go",
+    "before": "if !(scale < maxScale) {",
+    "after": "if false {",
+    "package": "./smallnet",
+    "run": "^TestMakersCannotWriteWhatReadersRefuse$"
+  },
+  {
+    "name": "plain values that are not numbers are stored",
+    "file": "smallnet/smallnet.go",
+    "before": "if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {",
+    "after": "if math.IsInf(float64(v), 0) {",
+    "package": "./smallnet",
+    "run": "^TestMakersCannotWriteWhatReadersRefuse$"
+  },
+  {
+    "name": "an unpacked file may pass the limit",
+    "file": "smallnet/smallnet.go",
+    "before": "if len(data) > limit {",
+    "after": "if false {",
+    "package": "./smallnet",
+    "run": "^TestInflate$"
+  },
+  {
+    "name": "unpacking does not stop at the limit",
+    "file": "smallnet/smallnet.go",
+    "before": "io.ReadAll(io.LimitReader(z, int64(max(limit, 0))+1))",
+    "after": "io.ReadAll(z)",
+    "package": "./smallnet",
+    "run": "^TestInflateStopsAtTheLimit$"
+  },
+  {
+    "name": "a clue moves to another row",
+    "file": "smallnet/smallnet.go",
+    "before": "crc32.ChecksumIEEE([]byte(clue))",
+    "after": "crc32.Checksum([]byte(clue), crc32.MakeTable(crc32.Castagnoli))",
+    "package": "./smallnet",
+    "run": "^TestTheStoredFormNeverChanges$"
+  }
+]

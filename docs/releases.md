@@ -1,8 +1,13 @@
 # Release notes
 
-## Unreleased
+## 0.23.0
 
 - `autobackup.Upgrade` makes a verified backup before an app changes its database's schema, and changes nothing if it cannot. It works when daily backups are off, has its own names and retention, and makes at most one an hour while a service keeps restarting. `Status.LastUpgrade` describes the newest one for an owner page. See [backups before an upgrade](upgrade-backups.md).
+- `smallnet` reads and writes the files of small neural nets that ship inside an app: int8 tables, plain floats and gzip, with every size checked first. Damaged files are an error, never a panic. Each app keeps its own nets and arithmetic. See [small nets](small-nets.md).
+
+## 0.22.2
+
+- `mutate` deletes the app's own mutated builds from Go's build cache as each test finishes. A large table could leave hundreds of GiB behind.
 
 ## 0.22.1
 

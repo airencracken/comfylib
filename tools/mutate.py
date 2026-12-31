@@ -21,6 +21,13 @@ puts its copies, one after another, in a directory of its own: a mutation then
 rebuilds just the package it changes. The unmutated tests are built once per
 package, and each runs once however many entries name it.
 
+Go keeps every build in its cache for days, and a mutated one is never used
+again: a thousand of them can fill a disk. So a mutation's builds are deleted
+from the cache as soon as its test has run, and the rest of what the run built
+when it ends. Only the
+app's own packages are deleted, never a dependency or part of Go, which other
+builds share.
+
 --check runs no tests. It confirms in about a second that every entry still
 fits the tree: the file exists, `before` occurs exactly once and differs from
 `after`, and `run` names exactly one test (`^TestName$`, optionally followed
@@ -61,6 +68,14 @@ ONE_TEST = re.compile(r"\^((?:Test|Fuzz|Example)[A-Za-z0-9_]*)\$(?:/.*)?", re.S)
 PROCESS_TIMEOUT = 300
 # A shard: two plain ASCII decimal numbers, I/N.
 SHARD = re.compile(r"([0-9]+)/([0-9]+)", re.ASCII)
+# How go -x shows a package being compiled, and then stored in the cache with
+# the path quoted if it needs to be. Both name the package's build directory.
+COMPILED = re.compile(r"^\S*[\\/]compile(?:\.exe)? -o (\$WORK[\\/]b\d+)[\\/]_pkg_\.a .*? -p (\S+) ", re.M)
+STORED = re.compile(r'^cp (\$WORK[\\/]b\d+)[\\/]_pkg_\.a ("?)(\S.*?-d)\2 # internal$', re.M)
+# What go says on stderr itself, among the commands -x lists.
+MESSAGE = re.compile(r"# \S+( \[\S+\])?$|go: |go test did not finish|panic: |package \S+|\S+\.go:\d+|\t|note: |too many errors")
+# A build's path below the cache's own directory.
+CACHED = re.compile(r"([0-9a-f]{2})[\\/]\1[0-9a-f]{62}-d")
 
 
 class TableError(Exception):
@@ -223,8 +238,57 @@ def execute(command, directory, env):
 
 def go_test(checkout, entry):
     """Build and run an entry's test. The app's own checks vet the code."""
-    return execute(["go", "test", "-count=1", "-vet=off", "-ldflags=-s -w", "-gcflags=-N -l", "-timeout=" + TEST_TIMEOUT,
+    return execute(["go", "test", "-x", "-count=1", "-vet=off", "-ldflags=-s -w", "-gcflags=-N -l", "-timeout=" + TEST_TIMEOUT,
                     "-run", entry["run"], entry["package"]], checkout, go_env(entry))
+
+
+def cache_directory():
+    """Return the directory go keeps its builds in, or None if it has none."""
+    found = subprocess.run(["go", "env", "GOCACHE"], text=True, capture_output=True, check=False).stdout.strip()
+    return Path(found) if found and Path(found).is_absolute() else None
+
+
+def module_path(root):
+    """Return the module named in root's go.mod, or "" if it names none."""
+    match = re.search(r'^module\s+"?([^\s"]+)"?', (root / "go.mod").read_text(encoding="utf-8"), re.M)
+    return match[1] if match else ""
+
+
+def stored_builds(output, cache, module):
+    """Return the cached files that go -x said it stored for module's packages.
+
+    A package of the copied module is built under the copy's own path, so no
+    other run can be using it. Go's packages and dependencies are shared with
+    every build on the machine, even when this run was first to need them.
+    """
+    if cache is None or not module:
+        return set()
+    # Go names the generated test program main.
+    own = {work for work, package in COMPILED.findall(output)
+           if package in (module, "main") or package.startswith(module + "/")}
+    found = set()
+    for work, quote, text in STORED.findall(output):
+        path = Path(text.replace("\\\\", "\\") if quote else text)
+        if work in own and path.is_relative_to(cache) and CACHED.fullmatch(str(path.relative_to(cache))):
+            found.add(path)
+    return found
+
+
+def discard(paths):
+    """Delete cached builds. Go builds one again if it ever needs it."""
+    for path in paths:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            pass  # a leftover costs space, not a wrong result
+
+
+def without_commands(result):
+    """Return a go -x result with the messages go prints without -x."""
+    kept = "".join(line for line in result.stderr.splitlines(keepends=True) if MESSAGE.match(line))
+    if result.returncode != 0 and not kept and not result.stdout.strip():
+        kept = result.stderr[-2000:]  # better a noisy reason than none
+    return subprocess.CompletedProcess(result.args, result.returncode, result.stdout, kept)
 
 
 def verdict(result):
@@ -264,6 +328,9 @@ class Runner:
         self.original = self.base / "original"
         copy_tree(root, self.original)
         self.binaries, self.baselines = Once(), Once()
+        self.cache, self.module = cache_directory(), module_path(root)
+        self.kept, self.warm = set(), set()
+        self.lock = threading.Lock()
         self.slots = queue.SimpleQueue()
         for number in range(jobs):
             self.slots.put(self.base / "job-{}".format(number))
@@ -271,8 +338,11 @@ class Runner:
     def build(self, entry, number):
         """Build a package's unmutated tests; return (program, go's result)."""
         program = self.base / "tests-{}".format(number)
-        return program, execute(["go", "test", "-c", "-vet=off", "-ldflags=-s -w", "-gcflags=-N -l", "-o", str(program), entry["package"]],
-                                self.original, go_env(entry))
+        result = execute(["go", "test", "-x", "-c", "-vet=off", "-ldflags=-s -w", "-gcflags=-N -l", "-o", str(program), entry["package"]],
+                         self.original, go_env(entry))
+        with self.lock:
+            self.kept |= stored_builds(result.stderr, self.cache, self.module)
+        return program, without_commands(result)
 
     def baseline(self, checkout, entry):
         """Run an entry's test on the unmutated copy, as go test would."""
@@ -307,7 +377,30 @@ class Runner:
         path = checkout / entry["file"]
         source = path.read_text(encoding="utf-8")
         path.write_text(source.replace(entry["before"], entry["after"], 1), encoding="utf-8")
-        return judge(entry, go_test(checkout, entry))
+        result = go_test(checkout, entry)
+        self.tidy(checkout, entry, stored_builds(result.stderr, self.cache, self.module))
+        return judge(entry, without_commands(result))
+
+    def tidy(self, checkout, entry, stored):
+        """Delete a mutation's builds, keeping what later mutations reuse.
+
+        The first of its kind in a job's directory also builds the unmutated
+        packages around it, so its builds stay until the run ends.
+        """
+        kind = (checkout, entry["package"], str(Path(entry["file"]).parent), tuple(sorted(entry.get("env", {}).items())))
+        with self.lock:
+            first = kind not in self.warm
+            self.warm.add(kind)
+            if first:
+                self.kept |= stored
+        if not first:
+            discard(stored)
+
+    def close(self):
+        """Delete every build the run left in the cache."""
+        with self.lock:
+            discard(self.kept)
+            self.kept = set()
 
 
 def judge(entry, result):
@@ -380,9 +473,14 @@ def main(argv=None):
     failures = 0
     jobs = max(1, args.jobs)
     with tempfile.TemporaryDirectory(prefix="mutate-") as base, concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
-        for ok, message in pool.map(Runner(root, base, jobs).run_entry, entries):
-            print(message, flush=True)
-            failures += not ok
+        runner = Runner(root, base, jobs)
+        try:
+            for ok, message in pool.map(runner.run_entry, entries):
+                print(message, flush=True)
+                failures += not ok
+        finally:
+            pool.shutdown(cancel_futures=True)
+            runner.close()
     if failures:
         print("{} of {} mutations were not caught".format(failures, len(entries)), file=sys.stderr)
         return 1

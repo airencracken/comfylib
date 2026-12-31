@@ -313,6 +313,101 @@ class MutateTest(unittest.TestCase):
         ok, message = mutate.Runner(root, Path(self.temporary.name) / "two", 1).run_entry(entry())
         self.assertEqual((ok, message.split(":")[0]), (False, "BASELINE FAILED"))
 
+    def test_a_run_leaves_no_builds_in_the_cache(self):
+        original, seen, reused = mutate.stored_builds, [], []
+
+        def watched(output, cache, module):
+            # What the first of its kind built is still there for the next.
+            reused.append([path.exists() for path in seen[1]] if len(seen) > 1 else [])
+            found = original(output, cache, module)
+            self.assertTrue(all(path.is_file() for path in found))
+            seen.append(found)
+            return found
+        table = self.table(entry(), entry(name="other", after="return a * b"), entry(name="third", after="return b - a"))
+        with patch.object(mutate, "stored_builds", side_effect=watched):
+            status, _, _ = run("--jobs", "1", table)
+        self.assertEqual(status, 0)
+        self.assertEqual(len(seen), 4)  # the unmutated tests, then each mutation
+        self.assertTrue(all(seen), "go -x no longer says what it stores")
+        self.assertTrue(reused[-1] and all(reused[-1]))
+        self.assertEqual([path for path in set().union(*seen) if path.exists()], [])
+
+    def test_a_later_mutation_is_deleted_at_once(self):
+        runner = mutate.Runner(FIXTURE, Path(self.temporary.name) / "base", 1)
+        self.addCleanup(runner.close)
+        with patch.object(mutate, "discard") as discard:
+            runner.run_entry(entry())
+            discard.assert_not_called()
+            runner.run_entry(entry(after="return a * b"))
+            self.assertEqual(discard.call_count, 1)
+            stored = discard.call_args[0][0]
+        self.assertTrue(stored)
+        self.assertFalse(stored & runner.kept)
+        mutate.discard(stored)
+
+    def test_an_interrupted_run_still_cleans_up(self):
+        with patch.object(mutate.Runner, "close") as close, patch.object(mutate.Runner, "run_entry", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                run("--jobs", "1", FIXTURE / "caught.json")
+        close.assert_called_once_with()
+
+    def test_adversarial_output_never_names_a_file_to_delete(self):
+        digest = "ab" + "0" * 62
+        good = "/cache/ab/" + digest + "-d"
+
+        def stored(path, package="example.org/app", cache="/cache", module="example.org/app", work="$WORK/b007"):
+            output = "/usr/lib/go/pkg/tool/linux_amd64/compile -o $WORK/b007/_pkg_.a -trimpath x -p {} -complete\n".format(package)
+            output += "cp {}/_pkg_.a {} # internal\n".format(work, path)
+            return mutate.stored_builds(output, Path(cache) if cache else None, module)
+        for package in ("example.org/app", "example.org/app/internal/x", "main"):
+            self.assertEqual(stored(good, package), {Path(good)}, package)
+        spaced = "/my cache/ab/" + digest + "-d"
+        self.assertEqual(stored(json.dumps(spaced), cache="/my cache"), {Path(spaced)})
+        for package in ("runtime", "net/http", "example.org/application", "example.org/other", "vendor/example.org/app"):
+            self.assertEqual(stored(good, package), set(), package)
+        for bad in ("/etc/passwd", "/elsewhere/ab/" + digest + "-d", "/cache/../etc/ab/" + digest + "-d", "/cache/x/ab/" + digest + "-d",
+                    "/cache/cd/" + digest + "-d", "/cache/ab/" + digest + "-a", "/cache/ab/" + digest[:-1] + "-d", "ab/" + digest + "-d"):
+            self.assertEqual(stored(bad), set(), bad)
+        self.assertEqual(stored(good, work="$WORK/b008"), set())
+        self.assertEqual(stored(good, cache=None), set())
+        self.assertEqual(stored(good, module=""), set())
+        self.assertEqual(mutate.stored_builds("packagefile example.org/app=" + good + "\n", Path("/cache"), "example.org/app"), set())
+
+    def test_the_module_is_read_from_go_mod(self):
+        root = Path(self.temporary.name)
+        for text, want in (("// app\nmodule example.org/app // note\n\ngo 1.26\n", "example.org/app"), ('module "example.org/q"\n', "example.org/q"),
+                           ("go 1.26\n", "")):
+            (root / "go.mod").write_text(text, encoding="utf-8")
+            self.assertEqual(mutate.module_path(root), want)
+
+    def test_builds_other_runs_share_stay_in_the_cache(self):
+        # A cache of its own makes this run the first to build Go's packages.
+        cache = Path(self.temporary.name) / "cache"
+        with patch.dict(mutate.os.environ, GOCACHE=str(cache)):
+            status, _, _ = run("--jobs", "2", self.table(entry(), entry(name="other", after="return a * b"), entry(name="third", after="return b - a")))
+            self.assertEqual(status, 0)
+            exports = mutate.execute(["go", "list", "-export", "-deps", "-f", "{{.Export}}", "testing"], FIXTURE, mutate.go_env(entry()))
+        self.assertEqual(exports.returncode, 0, exports.stderr)
+        self.assertGreater(sum(path.stat().st_size for path in cache.glob("*/*-d")), 1 << 20)
+        self.assertEqual([line for line in exports.stdout.split() if not Path(line).is_file()], [])
+        self.assertEqual(self.app_builds(cache), [])
+
+    def app_builds(self, cache):
+        return [path for path in cache.glob("*/*-d") if path.read_bytes().startswith(b"!<arch>") and b"example.com/fixture" in path.read_bytes()]
+
+    def test_a_build_that_is_already_gone_is_no_error(self):
+        directory = Path(self.temporary.name) / "directory"
+        directory.mkdir()
+        mutate.discard({directory, directory / "missing"})
+        self.assertTrue(directory.is_dir())
+
+    def test_a_broken_build_is_reported_without_go_commands(self):
+        status, out, _ = run(self.table(entry(after="return missing")))
+        self.assertEqual(status, 1)
+        self.assertIn("undefined: missing", out)
+        for noise in ("mkdir", "packagefile", "$WORK"):
+            self.assertNotIn(noise, out)
+
     def test_go_environment_isolates_the_copy(self):
         env = mutate.go_env(entry())
         self.assertEqual(env["GOWORK"], "off")
@@ -344,6 +439,18 @@ CHECK_MUTATIONS = (
      "test_a_test_that_already_fails_proves_nothing"),
     ("unmutated results are kept apart by environment", 'entry["run"], tuple(sorted(entry.get("env", {}).items())))', 'entry["run"])',
      "test_an_unmutated_test_runs_once_for_each_environment"),
+    ("a mutation's builds are deleted", "        if not first:\n            discard(stored)", "        if False:\n            discard(stored)",
+     "test_a_later_mutation_is_deleted_at_once"),
+    ("shared builds last until the run ends", "        if not first:\n", "        if True:\n",
+     "test_a_run_leaves_no_builds_in_the_cache"),
+    ("the run deletes what it kept", "            discard(self.kept)\n", "", "test_a_run_leaves_no_builds_in_the_cache"),
+    ("an interrupted run cleans up", "        finally:\n            pool.shutdown(cancel_futures=True)\n            runner.close()",
+     "        except ValueError:\n            pass\n        else:\n            runner.close()", "test_an_interrupted_run_still_cleans_up"),
+    ("builds others share are not deleted", 'if package in (module, "main") or package.startswith(module + "/")}', "if True}",
+     "test_adversarial_output_never_names_a_file_to_delete"),
+    ("only files in the cache are deleted", "if work in own and path.is_relative_to(cache) and CACHED.fullmatch(str(path.relative_to(cache))):", "if work in own:",
+     "test_adversarial_output_never_names_a_file_to_delete"),
+    ("go's commands stay out of reports", "if MESSAGE.match(line))", "if True)", "test_a_broken_build_is_reported_without_go_commands"),
     ("check runs no tests", "        return check_main(args)\n", "        pass\n",
      "test_check_accepts_tables_that_fit_without_running_tests"),
 )

@@ -55,26 +55,8 @@ func Create(ctx context.Context, c Config, snapshot Snapshot) (output string, er
 		return "", err
 	}
 	defer func() { err = errors.Join(err, os.RemoveAll(stage)) }()
-	data := filepath.Join(stage, "data")
-	if err := snapshot(ctx, data, c.CopyMaxBytes); err != nil {
-		return "", err
-	}
-	if err := checkTree(ctx, data, c.CopyMaxBytes); err != nil {
-		return "", err
-	}
-	manifest, err := compress(ctx, data, stage, c.MaxBytes)
+	manifest, err := fillStage(ctx, stage, c, snapshot, func() (int64, error) { return c.MaxBytes, nil })
 	if err != nil {
-		return "", err
-	}
-	if err := os.RemoveAll(data); err != nil {
-		return "", err
-	}
-	manifest.App, manifest.Version, manifest.Created = c.Name, 1, time.Now().UTC()
-	encoded, err := json.Marshal(manifest)
-	if err != nil {
-		return "", err
-	}
-	if err := writePrivate(filepath.Join(stage, "manifest.json"), encoded); err != nil {
 		return "", err
 	}
 	if err := syncDirectory(stage); err != nil {
@@ -89,6 +71,35 @@ func Create(ctx context.Context, c Config, snapshot Snapshot) (output string, er
 		return output, err
 	}
 	return output, rotate(ctx, c, name)
+}
+
+// fillStage puts a compressed snapshot and its manifest in stage. archiveLimit
+// is asked once the uncompressed copy exists.
+func fillStage(ctx context.Context, stage string, c Config, snapshot Snapshot, archiveLimit func() (int64, error)) (manifest archiveManifest, err error) {
+	data := filepath.Join(stage, "data")
+	if err := snapshot(ctx, data, c.CopyMaxBytes); err != nil {
+		return manifest, err
+	}
+	if err := checkTree(ctx, data, c.CopyMaxBytes); err != nil {
+		return manifest, err
+	}
+	limit, err := archiveLimit()
+	if err != nil {
+		return manifest, err
+	}
+	manifest, err = compress(ctx, data, stage, limit)
+	if err != nil {
+		return manifest, err
+	}
+	if err := os.RemoveAll(data); err != nil {
+		return manifest, err
+	}
+	manifest.App, manifest.Version, manifest.Created = c.Name, 1, time.Now().UTC()
+	encoded, err := json.Marshal(manifest)
+	if err != nil {
+		return manifest, err
+	}
+	return manifest, writePrivate(filepath.Join(stage, "manifest.json"), encoded)
 }
 
 func privateDirectory(path string) error {
@@ -335,6 +346,11 @@ func readManifest(root *os.Root, entry fs.DirEntry, name string) (m archiveManif
 	if err != nil || stamp.Format(stampLayout) != parts[0] {
 		return m, errors.New("invalid snapshot timestamp")
 	}
+	return readArchive(root, entry, name, stamp)
+}
+
+// readArchive reads and checks the manifest of a completed backup made at stamp.
+func readArchive(root *os.Root, entry fs.DirEntry, name string, stamp time.Time) (m archiveManifest, err error) {
 	path := filepath.Join(entry.Name(), "manifest.json")
 	if _, err := regularFile(root, path, 2048); err != nil {
 		return m, err

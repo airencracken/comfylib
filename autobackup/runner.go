@@ -32,6 +32,8 @@ type Status struct {
 	LastSuccess  time.Time
 	LastError    string
 	NextAttempt  time.Time
+	// LastUpgrade is the newest backup made before a database upgrade, or nil.
+	LastUpgrade *UpgradeBackup
 }
 
 // ArchiveCap formats the retained archive limit for an owner page.
@@ -90,7 +92,7 @@ func New(c Config, snapshot Snapshot, logger *slog.Logger) (*Runner, error) {
 }
 
 func newStatus(c Config) Status {
-	return Status{Name: c.Name, Enabled: c.Interval != 0, Directory: c.Directory, Interval: c.Interval, Keep: c.Keep, MaxBytes: c.MaxBytes, CopyMaxBytes: c.CopyMaxBytes}
+	return Status{Name: c.Name, Enabled: c.Interval != 0, Directory: c.Directory, Interval: c.Interval, Keep: c.Keep, MaxBytes: c.MaxBytes, CopyMaxBytes: c.CopyMaxBytes, LastUpgrade: lastUpgrade(c.Name, c.Directory)}
 }
 
 // Status returns an independent copy safe for concurrent owner requests.
@@ -127,7 +129,7 @@ func (r *Runner) Run(ctx context.Context) {
 	}
 	// The app's single-server lock must already be held. Reserved stages left
 	// by an interrupted former worker are removed before another copy begins.
-	if err := cleanupStages(r.config); err != nil {
+	if err := cleanupStages(r.config.Directory, "."+r.config.Name+"-autobackup-stage-"); err != nil {
 		r.mu.Lock()
 		r.state.LastError = err.Error()
 		r.mu.Unlock()
@@ -150,21 +152,21 @@ func (r *Runner) Run(ctx context.Context) {
 	}
 }
 
-func cleanupStages(c Config) (err error) {
-	if err := privateDirectory(c.Directory); err != nil {
+func cleanupStages(directory, prefix string) (err error) {
+	if err := privateDirectory(directory); err != nil {
 		return err
 	}
-	root, err := os.OpenRoot(c.Directory)
+	root, err := os.OpenRoot(directory)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	entries, err := os.ReadDir(c.Directory)
+	entries, err := os.ReadDir(directory)
 	if err != nil {
 		return err
 	}
 	for _, entry := range entries {
-		suffix, ok := strings.CutPrefix(entry.Name(), "."+c.Name+"-autobackup-stage-")
+		suffix, ok := strings.CutPrefix(entry.Name(), prefix)
 		if !ok || !entry.IsDir() || suffix == "" || strings.Trim(suffix, "0123456789") != "" {
 			continue
 		}
@@ -254,7 +256,7 @@ func loadState(directory string) (s savedState, err error) {
 	return s, nil
 }
 
-func saveState(directory string, state savedState) (err error) {
+func saveState(directory string, state savedState) error {
 	if err := privateDirectory(directory); err != nil {
 		return err
 	}
@@ -265,6 +267,11 @@ func saveState(directory string, state savedState) (err error) {
 	if err != nil {
 		return err
 	}
+	return replacePrivate(directory, stateName, data)
+}
+
+// replacePrivate writes a whole private file or leaves the old one in place.
+func replacePrivate(directory, name string, data []byte) (err error) {
 	f, err := os.CreateTemp(directory, ".backup-state-")
 	if err != nil {
 		return err
@@ -280,7 +287,7 @@ func saveState(directory string, state savedState) (err error) {
 	if err != nil {
 		return err
 	}
-	if err := os.Rename(path, filepath.Join(directory, stateName)); err != nil {
+	if err := os.Rename(path, filepath.Join(directory, name)); err != nil {
 		return err
 	}
 	// Rename removed the temporary name; ENOENT is an expected cleanup result.

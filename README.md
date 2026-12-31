@@ -18,7 +18,7 @@ Build with Go 1.26.12 or later on 1.26, or Go 1.27.5 or later on 1.27.
 | [`analytics/analyticstest`](analytics/analyticstest) | Checks the analytics storage against an app's SQLite driver. |
 | [`apiscope`](apiscope) | Declares API key scopes, reads bearer tokens and requires one scope per API route, with RFC 6750 refusals. See [API key scopes](docs/api-scopes.md). |
 | [`apiscope/apiscopetest`](apiscope/apiscopetest) | Proves from an app's route tests that every API route declares and enforces a scope. |
-| [`autobackup`](autobackup) | Schedules compressed private snapshots with bounded retention. |
+| [`autobackup`](autobackup) | Schedules compressed private snapshots with bounded retention, and makes a verified one before an app upgrades its database. See [backups before an upgrade](docs/upgrade-backups.md). |
 | [`brandimage`](brandimage) | Bounds uploaded PNG, JPEG and GIF branding images and converts them to PNG. |
 | [`clientip`](clientip) | Finds the client address and scheme behind trusted proxies. |
 | [`connect`](connect) | One approval gives Overlook read-only access to a member's account in another app: the approval page, one-time codes and the servers' exchange. See [connecting apps](docs/connect.md). |

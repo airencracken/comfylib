@@ -1,5 +1,9 @@
 # Release notes
 
+## Unreleased
+
+- `autobackup.Upgrade` makes a verified backup before an app changes its database's schema, and changes nothing if it cannot. It works when daily backups are off, has its own names and retention, and makes at most one an hour while a service keeps restarting. `Status.LastUpgrade` describes the newest one for an owner page. See [backups before an upgrade](upgrade-backups.md).
+
 ## 0.22.1
 
 - `mutate` is about twice as fast and fills the Go build cache far more slowly. Each job keeps its copies in one directory, so Go rebuilds only the package a mutation changes, and an unmutated test runs once however many entries name it. Every mutation still gets a fresh copy.

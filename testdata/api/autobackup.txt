@@ -55,6 +55,8 @@ type Status struct {
 	LastSuccess  time.Time
 	LastError    string
 	NextAttempt  time.Time
+
+	LastUpgrade *UpgradeBackup
 }
 
 func ReadStatus(c Config) (Status, error)
@@ -64,6 +66,46 @@ func (s Status) ArchiveCap() string
 func (s Status) CopyCap() string
 
 func (s Status) Warning(now time.Time) *Warning
+
+type Upgrade struct {
+	App       string
+	Directory string
+	Version   string
+
+	Command string
+
+	Pending func(context.Context) (schema string, err error)
+
+	Snapshot Snapshot
+
+	WithoutBackup bool
+	Logger        *slog.Logger
+	// contains filtered or unexported fields
+}
+
+func (u Upgrade) Run(ctx context.Context, migrate func(context.Context) error) error
+
+type UpgradeBackup struct {
+	Path    string
+	From    string
+	Schema  string
+	To      string
+	Created time.Time
+	Bytes   int64
+}
+
+func (b UpgradeBackup) Size() string
+
+type UpgradeError struct {
+	App, Directory, Command string
+
+	Need, Free int64
+	Err        error
+}
+
+func (e *UpgradeError) Error() string
+
+func (e *UpgradeError) Unwrap() error
 
 type Warning struct {
 	Title string

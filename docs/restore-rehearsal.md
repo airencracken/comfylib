@@ -24,6 +24,7 @@ binary comes from `PATH` unless you pass `--binary`.
 | --- | --- | --- |
 | Folkweave | Completed automatic backup directory, manual backup directory, or snapshot database | Database migrations, initialized group and integrity |
 | Imvault | Completed automatic or manual backup directory | Database migrations, media inventory and checksums, and decryption of stored secrets |
+| Imvault, before an upgrade | The `imvault-before-…` directory | Database migrations, integrity and references; it holds no media |
 | Songstead | Completed automatic backup directory or manual snapshot database | Database migrations, integrity, references and recommendation reads |
 | Tidings | Completed automatic or manual backup directory | Archive and database checksums, migrations, integrity and active owner |
 | Witmoot | Completed automatic backup directory or snapshot database with a sibling `imvault.key` if connections are configured | Database migrations, integrity and decryption of stored Imvault connections |
@@ -34,6 +35,8 @@ to 5 GiB for compressed archives and SQLite snapshot inputs. An unpacked
 Imvault backup uses the file sizes recorded in its own verified inventory.
 Folkweave's native restore accepts database snapshots up to 5 GiB. The default
 time limit is 30 minutes. Increase it with `--timeout` for large rehearsals.
+
+A backup made [before an upgrade](upgrade-backups.md) is rehearsed like any other.
 
 Use completed backups. A standalone copy of a running SQLite database can omit
 changes in its write-ahead log. This command checks the application data stored

@@ -182,5 +182,149 @@
     "after": "if false {",
     "package": "./autobackup",
     "run": "^TestSuggestedLimitsFitTheData$"
+  },
+  {
+    "name": "upgrade goes ahead when its backup fails",
+    "file": "autobackup/upgrade.go",
+    "before": "if err := u.protect(ctx, schema); err != nil {",
+    "after": "if err := u.protect(ctx, schema); false {",
+    "package": "./autobackup",
+    "run": "^TestUpgradeChangesNothingWhenTheBackupFails$"
+  },
+  {
+    "name": "upgrade without looking again under the lock",
+    "file": "autobackup/upgrade.go",
+    "before": "if schema, err = u.Pending(ctx); err != nil {",
+    "after": "if _, err = u.Pending(ctx); err != nil {",
+    "package": "./autobackup",
+    "run": "^TestProcessesStartedTogetherUpgradeOnce$"
+  },
+  {
+    "name": "upgrade lock does not lock",
+    "file": "autobackup/upgrade.go",
+    "before": "syscall.LOCK_EX|syscall.LOCK_NB",
+    "after": "syscall.LOCK_SH|syscall.LOCK_NB",
+    "package": "./autobackup",
+    "run": "^TestProcessesStartedTogetherUpgradeOnce$"
+  },
+  {
+    "name": "failed upgrade is recorded as a start",
+    "file": "autobackup/upgrade.go",
+    "before": "if err := migrate(ctx); err != nil {\n\t\treturn err",
+    "after": "if err := migrate(ctx); err != nil {\n\t\tu.recordStart()\n\t\treturn err",
+    "package": "./autobackup",
+    "run": "^TestUpgradeStopsOnErrorsThatAreNotAboutTheBackup$"
+  },
+  {
+    "name": "unusable backup directory blocks the way out",
+    "file": "autobackup/upgrade.go",
+    "before": "if u.WithoutBackup {\n\t\t\t//",
+    "after": "if false {\n\t\t\t//",
+    "package": "./autobackup",
+    "run": "^TestUpgradeChangesNothingWhenTheBackupFails$"
+  },
+  {
+    "name": "way out still makes a backup",
+    "file": "autobackup/upgrade.go",
+    "before": "if u.WithoutBackup {\n\t\tu.Logger",
+    "after": "if false {\n\t\tu.Logger",
+    "package": "./autobackup",
+    "run": "^TestUpgradeChangesNothingWhenTheBackupFails$"
+  },
+  {
+    "name": "killed upgrade backups pile up",
+    "file": "autobackup/upgrade.go",
+    "before": "if err := cleanupStages(u.Directory, u.stagePrefix()); err != nil {",
+    "after": "if err := error(nil); err != nil {",
+    "package": "./autobackup",
+    "run": "^TestUpgradeSurvivesBeingKilled$"
+  },
+  {
+    "name": "restarting service backs up every time",
+    "file": "autobackup/upgrade.go",
+    "before": "if b := u.reusable(ctx, schema, last); b != nil {",
+    "after": "if b := u.reusable(ctx, schema, last); false {",
+    "package": "./autobackup",
+    "run": "^TestUpgradeThatFailsOverAndOverKeepsItsFirstBackup$"
+  },
+  {
+    "name": "backup reused after the app ran",
+    "file": "autobackup/upgrade.go",
+    "before": " || !b.note.Created.After(last.At) {",
+    "after": " {",
+    "package": "./autobackup",
+    "run": "^TestUpgradeReusesOnlyAMatchingWholeBackup$"
+  },
+  {
+    "name": "backup reused for another schema",
+    "file": "autobackup/upgrade.go",
+    "before": "b.note.Schema != schema || ",
+    "after": "",
+    "package": "./autobackup",
+    "run": "^TestUpgradeReusesOnlyAMatchingWholeBackup$"
+  },
+  {
+    "name": "damaged backup reused",
+    "file": "autobackup/upgrade.go",
+    "before": "if checkArchive(ctx, path, b.manifest) != nil {",
+    "after": "if false {",
+    "package": "./autobackup",
+    "run": "^TestUpgradeReusesOnlyAMatchingWholeBackup$"
+  },
+  {
+    "name": "old upgrade backup reused",
+    "file": "autobackup/upgrade.go",
+    "before": " || age >= reuseFor",
+    "after": "",
+    "package": "./autobackup",
+    "run": "^TestUpgradeReusesOnlyAMatchingWholeBackup$"
+  },
+  {
+    "name": "first backup of a stuck upgrade is removed",
+    "file": "autobackup/upgrade.go",
+    "before": "\t\t\tfirst = i\n",
+    "after": "\t\t\tfirst = i - len(found)\n",
+    "package": "./autobackup",
+    "run": "^TestUpgradeThatFailsOverAndOverKeepsItsFirstBackup$"
+  },
+  {
+    "name": "upgrade backups are never removed",
+    "file": "autobackup/upgrade.go",
+    "before": "i >= upgradeKept && i != first",
+    "after": "false && i != first",
+    "package": "./autobackup",
+    "run": "^TestDailyRotationAndUpgradeBackupsLeaveEachOtherAlone$"
+  },
+  {
+    "name": "upgrade backup fills the disk",
+    "file": "autobackup/upgrade.go",
+    "before": "max(1, free-min(maxReserve, free/10))",
+    "after": "max(1, free)",
+    "package": "./autobackup",
+    "run": "^TestUpgradeLeavesRoomOnTheDisk$"
+  },
+  {
+    "name": "upgrade backup name can leave its directory",
+    "file": "autobackup/upgrade.go",
+    "before": "safeName(from)",
+    "after": "from",
+    "package": "./autobackup",
+    "run": "^TestUpgradeNamesStayInsideTheirDirectory$"
+  },
+  {
+    "name": "upgrade refusal hides the sizes",
+    "file": "autobackup/upgrade.go",
+    "before": "refused.Need, refused.Free = limit.Need, limit.Limit",
+    "after": "",
+    "package": "./autobackup",
+    "run": "^TestUpgradeChangesNothingWhenTheBackupFails$"
+  },
+  {
+    "name": "last start of another form believed",
+    "file": "autobackup/upgrade.go",
+    "before": " || s.Version != 1 {\n\t\treturn lastStart{}",
+    "after": " {\n\t\treturn lastStart{}",
+    "package": "./autobackup",
+    "run": "^TestUpgradeIgnoresDamagedAndHostileEntries$"
   }
 ]

@@ -445,7 +445,7 @@ func TestInterruptedStagesCleanedWithoutDeletingManualData(t *testing.T) {
 	if err := os.Symlink(manual, link); err != nil {
 		t.Fatal(err)
 	}
-	if err := cleanupStages(c); err != nil {
+	if err := cleanupStages(c.Directory, "."+c.Name+"-autobackup-stage-"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(stage); !os.IsNotExist(err) {

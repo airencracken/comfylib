@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.24.0
+
+- A share link can let people join. Whoever makes it chooses: nobody (the default), people can ask and an owner decides, or the first 1 to 25 people can join straight away. `sharelink.Form.Join` offers the choices the app allows, `Link.Asks` and `Link.Places` read them, and `Card.Join` puts one line at the foot of the page. `Switch.Joining` renders the owner's switch for joining straight away, which apps start off. See [joining from a link](share-links.md#joining-from-a-link).
+- Requests remember the link they came from. Set `join.PagesConfig.From` to look it up, `Queue.Labels` to name it to the owners and `Mail.From` to name it in their email.
+- Pages with a waiting request no longer scroll sideways on phones. Approve, Decline, Withdraw and Send request have their own button styles, so Decline is readable in every app. A share link's list row shows its date right after "Works until".
+
 ## 0.23.0
 
 - `autobackup.Upgrade` makes a verified backup before an app changes its database's schema, and changes nothing if it cannot. It works when daily backups are off, has its own names and retention, and makes at most one an hour while a service keeps restarting. `Status.LastUpgrade` describes the newest one for an owner page. See [backups before an upgrade](upgrade-backups.md).

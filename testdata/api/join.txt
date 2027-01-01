@@ -39,6 +39,8 @@ const (
 	CSRFField = "comfy_join_csrf"
 )
 
+const FieldLink = "link"
+
 const NonceLength = 32
 
 const (
@@ -65,9 +67,13 @@ func Clean(message string) (string, error)
 
 func IsProblem(err error) bool
 
+func LinkVia(prefix string) string
+
 func NewNonce() string
 
 func OwnerMail(m Mail) (smtp.Message, error)
+
+func ParseLinkVia(via string) (string, bool)
 
 func RequestField(k Key) string
 
@@ -117,6 +123,8 @@ type Form struct {
 	CSRFField, CSRF string
 
 	Site string
+
+	Link, From string
 
 	Username, Message string
 
@@ -174,6 +182,8 @@ type Mail struct {
 	Queue string
 
 	Request Request
+
+	From string
 
 	Waiting int
 
@@ -262,6 +272,8 @@ type PagesConfig struct {
 	Layout func(w http.ResponseWriter, r *http.Request, status int, title string, content template.HTML)
 
 	Page Page
+
+	From func(ctx context.Context, link string) (Source, error)
 }
 
 type Problem string
@@ -373,6 +385,12 @@ func (q *Requests) Submit(ctx context.Context, s Submission) (Request, error)
 func (q *Requests) Text(err error) string
 
 func (q *Requests) Withdraw(ctx context.Context, key Key) error
+
+type Source struct {
+	Via string
+
+	Text string
+}
 
 type State string
 

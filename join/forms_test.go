@@ -188,7 +188,7 @@ func TestEveryJoinClassIsStyled(t *testing.T) {
 	}
 	css := string(data)
 	r := join.Request{ID: 1, Username: "u", Message: "m", Via: "form", Requested: t0, State: join.Pending}
-	markup := string(join.Form{Action: "/j", UsernameHint: "h", Error: "e", SignIn: "/l"}.HTML()) +
+	markup := string(join.Form{Action: "/j", Link: "l", From: "f", UsernameHint: "h", Error: "e", SignIn: "/l"}.HTML()) +
 		string(join.Form{Action: "/j", Paused: true}.HTML()) +
 		string(join.Waiting{Request: r, Withdraw: "/w", Leave: "/l"}.HTML()) +
 		string(join.Queue{Requests: []join.Request{r, {ID: 2, Username: "v", Requested: t0, State: join.Pending}}, Action: "/q", Now: t0}.HTML()) +
@@ -206,12 +206,12 @@ func TestEveryJoinClassIsStyled(t *testing.T) {
 			t.Errorf("class %s has no style in components.css", c)
 		}
 	}
-	for _, want := range []string{"comfy-join-form", "comfy-join-queue", "comfy-join-badge", "comfy-join-message", "comfy-join-page", "comfy-join-sr"} {
+	for _, want := range []string{"comfy-join-form", "comfy-join-from", "comfy-join-queue", "comfy-join-badge", "comfy-join-message", "comfy-join-page", "comfy-join-sr"} {
 		if !classes[want] {
 			t.Errorf("no template writes %s", want)
 		}
 	}
-	for _, rule := range []string{".comfy-join-message {", "white-space: pre-line", ".comfy-join-page {", "min-height: 44px"} {
+	for _, rule := range []string{".comfy-join-message {", ".comfy-join-badge { position: relative;", "white-space: pre-line", ".comfy-join-page {", "min-height: 44px"} {
 		if !strings.Contains(css, rule) {
 			t.Errorf("components.css lacks %q", rule)
 		}

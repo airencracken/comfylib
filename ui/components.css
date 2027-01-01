@@ -213,6 +213,11 @@ main:has(> .comfy-admin-dashboard) { box-sizing: border-box; display: block; wid
 .comfy-share-body pre { overflow-x: auto; }
 .comfy-share-body a, .comfy-share-meta a { color: var(--comfy-accent); }
 .comfy-share-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--comfy-space-1) var(--comfy-space-3); padding-top: var(--comfy-space-2); border-top: 1px solid var(--comfy-border); }
+.comfy-share-joining { flex-basis: 100%; }
+.comfy-share-joining a { display: inline-block; padding-block: .6rem; }
+.comfy-share-join label { width: 100%; }
+.comfy-share-join .comfy-share-places { align-items: center; flex-wrap: wrap; }
+.comfy-share-join .comfy-share-places input { width: 5rem; min-height: 44px; margin: 0; font: inherit; }
 .comfy-share-gone h1 { font: var(--comfy-heading-weight) var(--comfy-text-xl)/1.25 var(--comfy-heading-font); }
 .comfy-share-form { display: grid; gap: var(--comfy-space-2); max-width: 36rem; }
 .comfy-share-form select, .comfy-share-form textarea { box-sizing: border-box; width: 100%; min-height: 44px; font: inherit; }
@@ -236,6 +241,8 @@ button.comfy-share-revoke:hover { text-decoration: underline; }
 .comfy-share-empty { color: var(--comfy-muted); }
 .comfy-share-switch { display: grid; gap: var(--comfy-space-2); max-width: 42rem; }
 .comfy-share-switch p { margin: 0; }
+.comfy-share-switch button { justify-self: start; min-height: 44px; padding: .6rem 1.1rem; border: 1px solid var(--comfy-accent); border-radius: var(--comfy-radius-small); background: var(--comfy-accent); color: var(--comfy-accent-text); font: inherit; font-weight: 650; }
+.comfy-share-switch button:hover { text-decoration: underline; }
 /* A member's own links page: the revoke-all control sits above the list. */
 .comfy-share-mine { display: grid; gap: var(--comfy-space-3); min-width: 0; }
 .comfy-share-mine > p { margin: 0; }
@@ -263,6 +270,7 @@ button.comfy-share-revoke:hover { text-decoration: underline; }
 .comfy-join-form input, .comfy-join-form textarea { box-sizing: border-box; width: 100%; min-height: 44px; font: inherit; }
 .comfy-join-form button, .comfy-join-actions button, .comfy-join-decide button { min-height: 44px; }
 .comfy-join-form button { justify-self: start; }
+.comfy-join-from { margin: 0; overflow-wrap: anywhere; }
 .comfy-join-hint, .comfy-join-meta { color: var(--comfy-muted); font-size: var(--comfy-text-sm); }
 .comfy-join-hint { margin: 0; }
 .comfy-join-username { font-weight: 650; unicode-bidi: isolate; }
@@ -271,7 +279,10 @@ button.comfy-share-revoke:hover { text-decoration: underline; }
 .comfy-join-message { margin: 0; white-space: pre-line; unicode-bidi: isolate; overflow-wrap: anywhere; }
 .comfy-join-actions { display: flex; flex-wrap: wrap; gap: var(--comfy-space-2); }
 .comfy-join-actions form, .comfy-join-decide { margin: 0; }
-.comfy-join-withdraw, .comfy-join-decline { color: var(--comfy-danger); }
+.comfy-join-form button, .comfy-join-decide button { padding: .6rem 1.1rem; border: 1px solid var(--comfy-accent); border-radius: var(--comfy-radius-small); background: var(--comfy-accent); color: var(--comfy-accent-text); font: inherit; font-weight: 650; }
+button.comfy-join-withdraw, .comfy-join-decide button.comfy-join-decline { border: 1px solid var(--comfy-danger); background: var(--comfy-raised); color: var(--comfy-danger); }
+button.comfy-join-withdraw:hover, .comfy-join-decide button:hover { text-decoration: underline; }
+.comfy-join-aside a { text-decoration: underline; }
 .comfy-join-button { display: inline-flex; align-items: center; min-height: 44px; padding: .6rem 1.1rem; border-radius: var(--comfy-radius-small); background: var(--comfy-accent); color: var(--comfy-accent-text); font-weight: 650; text-decoration: none; }
 .comfy-join-waiting { border-inline-start: 4px solid var(--comfy-accent); }
 .comfy-join-queue { display: grid; gap: var(--comfy-space-2); }
@@ -281,7 +292,7 @@ button.comfy-share-revoke:hover { text-decoration: underline; }
 .comfy-join-request-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem var(--comfy-space-2); margin: 0; }
 .comfy-join-decide { display: flex; flex-wrap: wrap; gap: var(--comfy-space-2); }
 .comfy-join-empty { color: var(--comfy-muted); }
-.comfy-join-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 1.4em; padding: 0 .4em; margin-inline-start: .3em; border-radius: 999px; background: var(--comfy-accent); color: var(--comfy-accent-text); font-size: var(--comfy-text-sm); font-weight: 700; line-height: 1.4; vertical-align: middle; }
+.comfy-join-badge { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 1.4em; padding: 0 .4em; margin-inline-start: .3em; border-radius: 999px; background: var(--comfy-accent); color: var(--comfy-accent-text); font-size: var(--comfy-text-sm); font-weight: 700; line-height: 1.4; vertical-align: middle; }
 .comfy-join-limits { display: grid; gap: var(--comfy-space-2); max-width: 32rem; }
 .comfy-join-limits input { box-sizing: border-box; width: 8rem; min-height: 44px; font: inherit; }
 .comfy-join-limits button { justify-self: start; min-height: 44px; }

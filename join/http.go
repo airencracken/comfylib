@@ -79,6 +79,10 @@ type PagesConfig struct {
 	Layout func(w http.ResponseWriter, r *http.Request, status int, title string, content template.HTML)
 	// Page is how the built-in pages look without a Layout.
 	Page Page
+	// From, when set, looks up the share link in the form's FieldLink. It
+	// must check that the link works now and that its maker lets visitors
+	// ask, and return ErrNotFound otherwise. Nil ignores the field.
+	From func(ctx context.Context, link string) (Source, error)
 }
 
 // Pages serves the request form and the waiting page, and keeps the waiting
@@ -268,7 +272,13 @@ func (p *Pages) form(w http.ResponseWriter, r *http.Request) {
 		p.failed(w, r, "count requests", err)
 		return
 	}
-	p.renderForm(w, r, http.StatusOK, Form{Paused: paused})
+	f, _, err := p.source(ctx, r.URL.Query().Get(FieldLink))
+	if err != nil {
+		p.failed(w, r, "look up a share link", err)
+		return
+	}
+	f.Paused = paused
+	p.renderForm(w, r, http.StatusOK, f)
 }
 
 func (p *Pages) submit(w http.ResponseWriter, r *http.Request) {
@@ -281,16 +291,28 @@ func (p *Pages) submit(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "The form has expired. Go back, reload the page and try again.", http.StatusForbidden)
 		return
 	}
+	f, via, err := p.source(r.Context(), r.PostForm.Get(FieldLink))
+	if err != nil {
+		p.failed(w, r, "look up a share link", err)
+		return
+	}
 	s := ParseForm(r.PostForm)
+	s.Via, f.Username, f.Message = via, s.Username, s.Message
 	allowed, err := p.allow(r)
 	if err != nil {
 		p.failed(w, r, "read the limits", err)
 		return
 	}
 	if !allowed {
-		p.renderForm(w, r, http.StatusTooManyRequests, Form{Username: s.Username, Message: s.Message, Error: ErrLimited.Error()})
+		f.Error = ErrLimited.Error()
+		p.renderForm(w, r, http.StatusTooManyRequests, f)
 		return
 	}
+	p.send(w, r, s, f)
+}
+
+// send makes the request, or shows f again with what was wrong.
+func (p *Pages) send(w http.ResponseWriter, r *http.Request, s Submission, f Form) {
 	request, err := p.q.Submit(r.Context(), s)
 	switch {
 	case errors.Is(err, ErrClosed):
@@ -300,7 +322,8 @@ func (p *Pages) submit(w http.ResponseWriter, r *http.Request) {
 		p.renderForm(w, r, http.StatusServiceUnavailable, Form{Paused: true})
 		return
 	case IsProblem(err):
-		p.renderForm(w, r, problemStatus(err), Form{Username: s.Username, Message: s.Message, Error: p.q.Text(err)})
+		f.Error = p.q.Text(err)
+		p.renderForm(w, r, problemStatus(err), f)
 		return
 	case err != nil:
 		p.failed(w, r, "make a request", err)

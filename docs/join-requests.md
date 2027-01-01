@@ -297,6 +297,9 @@ http.Redirect(w, r, "/login", http.StatusSeeOther)
 
 Run `requests.Expire` hourly.
 
+Requests can also start from a share link; see
+[joining from a link](share-links.md#joining-from-a-link).
+
 ### 4. The owners' queue, badge and email
 
 Render `join.Queue{Requests: list, Action: "/admin/requests", CSRFField: ..., CSRF: ...}`

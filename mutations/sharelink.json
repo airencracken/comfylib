@@ -486,5 +486,101 @@
     "after": "{{if and .Body .Quotes}}",
     "package": "./sharelink",
     "run": "^TestFullStoryEndsWithTheOriginal$"
+  },
+  {
+    "name": "share cards render an outside join address",
+    "file": "sharelink/card.go",
+    "before": "if u, ok := safeURL(c.Join.URL, false); ok {",
+    "after": "if u, ok := c.Join.URL, true; ok {",
+    "package": "./sharelink",
+    "run": "^TestCardOffersToJoinOnlyWithALocalAddress$"
+  },
+  {
+    "name": "links let visitors ask without the maker choosing it",
+    "file": "sharelink/join.go",
+    "before": "return slices.Contains(l.Include, IncludeAsk)",
+    "after": "return slices.Contains(l.Include, IncludeAsk) || len(l.Include) > 0",
+    "package": "./sharelink",
+    "run": "^TestPlacesProperty$"
+  },
+  {
+    "name": "the join choice shows without being offered",
+    "file": "sharelink/join.go",
+    "before": "\tif !c.Ask && !c.Invite {",
+    "after": "\tif false {",
+    "package": "./sharelink",
+    "run": "^TestJoinChoiceOnTheForm$"
+  },
+  {
+    "name": "joining straight away is offered to members who may not invite",
+    "file": "sharelink/manage.go",
+    "before": "{{if .Invite}}<label>",
+    "after": "{{if true}}<label>",
+    "package": "./sharelink",
+    "run": "^TestJoinChoiceOnTheForm$"
+  },
+  {
+    "name": "a link can let in more people than the limit",
+    "file": "sharelink/join.go",
+    "before": "n >= 1 && n <= MaxPlaces &&",
+    "after": "n >= 1 &&",
+    "package": "./sharelink",
+    "run": "^TestParseJoin$"
+  },
+  {
+    "name": "a link can offer no places",
+    "file": "sharelink/join.go",
+    "before": "n >= 1 && n <= MaxPlaces &&",
+    "after": "n <= MaxPlaces &&",
+    "package": "./sharelink",
+    "run": "^TestParseJoin$"
+  },
+  {
+    "name": "a join choice can come in through include",
+    "file": "sharelink/manage.go",
+    "before": "case slices.ContainsFunc(include, IsJoinInclude), !validInclude(in.Include):",
+    "after": "case slices.ContainsFunc(include, IsJoinInclude) && false, !validInclude(in.Include):",
+    "package": "./sharelink",
+    "run": "^TestParseFormKeepsTheChoiceToItsField$"
+  },
+  {
+    "name": "a bad join choice is ignored",
+    "file": "sharelink/manage.go",
+    "before": "\tcase joinErr != nil:\n\t\treturn in, joinErr",
+    "after": "\tcase joinErr != nil && false:\n\t\treturn in, joinErr",
+    "package": "./sharelink",
+    "run": "^TestParseFormKeepsTheChoiceToItsField$"
+  },
+  {
+    "name": "two join choices are read as one",
+    "file": "sharelink/join.go",
+    "before": "if len(values[FieldJoin]) > 1 || len(values[FieldPlaces]) > 1 {",
+    "after": "if false {",
+    "package": "./sharelink",
+    "run": "^TestParseJoin$"
+  },
+  {
+    "name": "the link list leaves out that a link lets people join",
+    "file": "sharelink/join.go",
+    "before": "\tcase n > 1:\n",
+    "after": "\tcase n > 1000:\n",
+    "package": "./sharelink",
+    "run": "^TestListSaysWhatLinksLetVisitorsDo$"
+  },
+  {
+    "name": "a link row parts its date from its status",
+    "file": "sharelink/manage.go",
+    "before": "</span> <time datetime=\"{{.WhenISO}}\">{{.When}}</time>` +",
+    "after": "</span>` +",
+    "package": "./sharelink",
+    "run": "^TestListRowKeepsItsDateBesideItsStatus$"
+  },
+  {
+    "name": "the joining switch uses the sharing words",
+    "file": "sharelink/manage.go",
+    "before": "{{if .Joining}}Let share links",
+    "after": "{{if not .Joining}}Let share links",
+    "package": "./sharelink",
+    "run": "^TestJoiningSwitch$"
   }
 ]

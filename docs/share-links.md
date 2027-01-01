@@ -299,6 +299,72 @@ bidi, NUL and path-traversal tokens itself. `Forbidden` is for strings the app
 keeps private, such as other members, groups or reading state; the shared
 story's own text may of course appear.
 
+### Joining from a link
+
+A link only shows its item unless the member who makes it chooses more, each
+time, from what the app offers in `Form.Join`:
+
+- **They can ask, and an owner decides** (`JoinChoice.Ask`): offer it while the
+  app takes [requests to join](join-requests.md). It arrives as the include
+  value `sharelink.IncludeAsk`.
+- **They can join straight away** (`JoinChoice.Invite`): offer it only to a
+  member who may invite people. It arrives as `invite:N`, for the first N
+  people, 1 to 25.
+
+`ParseForm` adds the choice to `Include`, and refuses one sent any other way.
+Accept values `sharelink.IsJoinInclude` names alongside the app's own. An app
+with its own create form puts `JoinChoice.HTML` in it and reads it with
+`ParseJoin`.
+
+#### Joining straight away
+
+In the transaction that stores the link, check again that the member may
+invite people, and make an ordinary invitation tied to the link with
+`link.Places()` uses. Then the app's own invitation list, limits and
+revocation apply. Accept the link's token where the app accepts an invitation
+code: `Resolve` it, find the invitation tied to it, and use up one place in
+the transaction that makes the account, so two people cannot take the last
+one. Revoking the link must revoke the invitation. Offer the line only while
+a place is left:
+
+```go
+card.Join = sharelink.JoinLine{Text: "Want to read here too?", Label: "Join", URL: "/join?" + url.Values{"code": {token}}.Encode()}
+```
+
+Links get forwarded, and places go to whoever comes first. That is what the
+limit is for; asking suits a link that may travel.
+
+#### Asking to join
+
+In `Card`, offer it only while requests are on:
+
+```go
+if l.Asks() && requestsOpen {
+	card.Join = sharelink.JoinLine{Text: "Want to read here too?", URL: "/ask?" + url.Values{join.FieldLink: {token}}.Encode()}
+}
+```
+
+Then tell the request pages how to look the link up. Resolve it again, so a
+link that was revoked or expired in the meantime counts for nothing:
+
+```go
+From: func(ctx context.Context, token string) (join.Source, error) {
+	l, err := links.Resolve(ctx, token)
+	if errors.Is(err, sharelink.ErrUnavailable) || err == nil && !l.Asks() {
+		return join.Source{}, join.ErrNotFound
+	}
+	if err != nil {
+		return join.Source{}, err
+	}
+	return join.Source{Via: join.LinkVia(l.Prefix), Text: "Alice’s link to Rivers return"}, nil
+},
+```
+
+The request stores only `link-` and the link's public prefix, which is never
+used again. For the owners' queue, read
+the prefixes back with `join.ParseLinkVia` and pass each link's maker and title in
+`Queue.Labels`. Chat and plain-text previews never carry the line.
+
 ### 5. Managing links
 
 A member's page lists their own links; the owner's page lists everyone's.
@@ -430,6 +496,12 @@ WHEN NEW.suspended = 1 AND OLD.suspended IS NOT NEW.suspended BEGIN
    WHERE user_id = NEW.id AND revoked_at IS NULL AND expires_at > unixepoch();
 END;
 ```
+
+Joining straight away needs the owner's permission too. Keep a setting for it,
+off until they turn it on, and render it with `Switch{Joining: true}` beside the
+sharing switch. Check it when a link is made, when the page offers a place and
+when somebody takes one, so turning it off also stops links already out there.
+Asking needs no such switch: it follows the app's own setting for requests.
 
 ## The Store contract
 

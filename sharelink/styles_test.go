@@ -27,10 +27,10 @@ func TestEveryShareClassIsStyled(t *testing.T) {
 	rec := httptest.NewRecorder()
 	sharelink.WriteUnavailable(rec, httptest.NewRequest(http.MethodGet, "/", nil), sharelink.Page{})
 	full := sharelink.Card{Title: "t", Source: "s", Date: t0, Summary: "x", Quotes: []string{"q"}, Note: "n", Sharer: "a", Expires: t0,
-		Action: sharelink.Action{Label: "Go", URL: "/x"}, Image: sharelink.Image{URL: "/i.png"}, Body: template.HTML("<p>b</p>")}
+		Action: sharelink.Action{Label: "Go", URL: "/x"}, Image: sharelink.Image{URL: "/i.png"}, Join: sharelink.JoinLine{URL: "/ask"}, Body: template.HTML("<p>b</p>")}
 	markup := rec.Body.String() + string(full.HTML(t0Formatter)) +
 		string(sharelink.Card{Summary: "x"}.HTML(t0Formatter)) +
-		string(sharelink.Form{Action: "/f", Options: []sharelink.Option{{Value: "a", Label: "A"}}}.HTML()) +
+		string(sharelink.Form{Action: "/f", Join: sharelink.JoinChoice{Ask: true, Invite: true}, Options: []sharelink.Option{{Value: "a", Label: "A"}}}.HTML()) +
 		string(sharelink.CopyPanel("https://x.example/s")) +
 		string(sharelink.List{Rows: []sharelink.Row{{Link: sharelink.Link{Expires: t0.AddDate(1, 0, 0)}, RevokeURL: "/r", ItemURL: "/i"}}}.HTML()) +
 		string(sharelink.List{}.HTML()) + string(sharelink.Switch{Action: "/s"}.HTML()) +
@@ -46,7 +46,7 @@ func TestEveryShareClassIsStyled(t *testing.T) {
 			t.Errorf("class %s has no style in components.css", c)
 		}
 	}
-	for _, want := range []string{"comfy-share-card", "comfy-share-body", "comfy-share-summary", "comfy-share-form", "comfy-share-links", "comfy-share-switch", "comfy-share-gone", "comfy-share-mine", "comfy-share-revoke-all", "comfy-share-revoke-all-form"} {
+	for _, want := range []string{"comfy-share-card", "comfy-share-body", "comfy-share-summary", "comfy-share-form", "comfy-share-links", "comfy-share-switch", "comfy-share-gone", "comfy-share-mine", "comfy-share-joining", "comfy-share-join", "comfy-share-places", "comfy-share-revoke-all", "comfy-share-revoke-all-form"} {
 		if !classes[want] {
 			t.Errorf("no template writes %s", want)
 		}

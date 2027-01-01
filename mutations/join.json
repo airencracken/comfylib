@@ -514,8 +514,8 @@
   {
     "name": "join the form shows the app's taken text",
     "file": "join/http.go",
-    "before": "Error: p.q.Text(err)})",
-    "after": "Error: err.Error()})",
+    "before": "f.Error = p.q.Text(err)",
+    "after": "f.Error = err.Error()",
     "package": "./join",
     "run": "^TestTakenTextFollowsTheApp$"
   },
@@ -542,5 +542,69 @@
     "after": "Approver: r.Approver,",
     "package": "./join",
     "run": "^TestRecordShowsHowAMemberJoined$"
+  },
+  {
+    "name": "a request forgets the share link it came from",
+    "file": "join/http.go",
+    "before": "s.Via, f.Username, f.Message = via, s.Username, s.Message",
+    "after": "_, f.Username, f.Message = via, s.Username, s.Message",
+    "package": "./join",
+    "run": "^TestARequestRemembersItsShareLink$"
+  },
+  {
+    "name": "an unusable share link is a server error",
+    "file": "join/source.go",
+    "before": "if errors.Is(err, ErrNotFound) {",
+    "after": "if false && errors.Is(err, ErrNotFound) {",
+    "package": "./join",
+    "run": "^TestAnUnusableLinkIsAnOrdinaryRequest$"
+  },
+  {
+    "name": "oversized share links are looked up",
+    "file": "join/source.go",
+    "before": "link == \"\" || len(link) > maxLink",
+    "after": "link == \"\"",
+    "package": "./join",
+    "run": "^TestAnUnusableLinkIsAnOrdinaryRequest$"
+  },
+  {
+    "name": "a failed share link lookup is ignored",
+    "file": "join/source.go",
+    "before": "\tif err != nil {\n\t\treturn Form{}, \"\", err\n\t}",
+    "after": "\tif err != nil {\n\t\treturn Form{}, \"\", nil\n\t}",
+    "package": "./join",
+    "run": "^TestALinkLookupFailureIsAServerError$"
+  },
+  {
+    "name": "link sources read tokens that name no link",
+    "file": "join/source.go",
+    "before": "ok && ValidVia(via) && prefix != \"\"",
+    "after": "ok && ValidVia(via)",
+    "package": "./join",
+    "run": "^TestLinkViaProperty$"
+  },
+  {
+    "name": "the queue shows raw link tokens",
+    "file": "join/forms.go",
+    "before": "\t\treturn \"Share link\"",
+    "after": "\t\treturn via",
+    "package": "./join",
+    "run": "^TestQueueNamesShareLinks$"
+  },
+  {
+    "name": "owner emails leave out the share link",
+    "file": "join/mail.go",
+    "before": "from != \"\" {",
+    "after": "from != \"\" && false {",
+    "package": "./join",
+    "run": "^TestOwnerMailNamesTheLink$"
+  },
+  {
+    "name": "the waiting badge makes phone pages scroll sideways",
+    "file": "ui/components.css",
+    "before": ".comfy-join-badge { position: relative; ",
+    "after": ".comfy-join-badge { ",
+    "package": "./join",
+    "run": "^TestEveryJoinClassIsStyled$"
   }
 ]

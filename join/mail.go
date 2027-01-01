@@ -25,6 +25,9 @@ type Mail struct {
 	Queue string
 	// Request is the new request.
 	Request Request
+	// From names where the request came from, such as "Alice’s link to
+	// Rivers return". Blank leaves the line out.
+	From string
 	// Waiting is how many requests wait now, including this one.
 	Waiting int
 	// Times formats dates; the zero value uses UTC.
@@ -50,15 +53,10 @@ func OwnerMail(m Mail) (smtp.Message, error) {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s asked to join %s on %s.\n\n", name, site, m.Times.Stamp(m.Request.Requested))
-	if m.Request.Message == "" {
-		b.WriteString("They left no message.\n\n")
-	} else {
-		b.WriteString("Their message:\n\n")
-		for line := range strings.SplitSeq(m.Request.Message, "\n") {
-			b.WriteString(strings.TrimRight("> "+line, " ") + "\n")
-		}
-		b.WriteString("\n")
+	if from := plaintext.Line(m.From, maxFrom); from != "" {
+		fmt.Fprintf(&b, "They came from %s.\n\n", from)
 	}
+	b.WriteString(quoted(m.Request.Message))
 	fmt.Fprintf(&b, "Sign in to approve or decline the request:\n%s\n\n", queue.String())
 	waiting := "1 request is"
 	if m.Waiting > 1 {
@@ -67,4 +65,17 @@ func OwnerMail(m Mail) (smtp.Message, error) {
 	fmt.Fprintf(&b, "%s waiting. A request nobody answers is deleted on %s.\n", waiting, m.Times.Date(m.Request.Expires()))
 	b.WriteString("Replying to this email does not approve anybody.\n")
 	return smtp.Message{To: m.To, Subject: "Request to join " + site + " from " + plaintext.Line(name, 32), Body: b.String()}, nil
+}
+
+// quoted is the requester's message, every line marked as theirs.
+func quoted(message string) string {
+	if message == "" {
+		return "They left no message.\n\n"
+	}
+	var b strings.Builder
+	b.WriteString("Their message:\n\n")
+	for line := range strings.SplitSeq(message, "\n") {
+		b.WriteString(strings.TrimRight("> "+line, " ") + "\n")
+	}
+	return b.String() + "\n"
 }

@@ -110,6 +110,9 @@ type Form struct {
 	CSRFField, CSRF string
 	// Site names the app or household, such as "The Millers' photos".
 	Site string
+	// Link is the share link the visitor came from, sent back as FieldLink,
+	// and From names it to them.
+	Link, From string
 	// Username and Message are shown again after an error.
 	Username, Message string
 	// UsernameHint describes the app's username rule.
@@ -139,8 +142,9 @@ type Queue struct {
 	// Action is the root-relative path each decision posts to. Required.
 	Action          string
 	CSRFField, CSRF string
-	// Labels names Via tokens, such as {"board": "Join page"}. Unknown
-	// tokens are shown as they are.
+	// Labels names Via tokens, such as {"board": "Join page"}, or
+	// {LinkVia("abc123"): "Alice’s link to Rivers return"}. Unknown tokens are shown
+	// as they are, and a link without a label as "Share link".
 	Labels map[string]string
 	// Now decides each request's remaining time; zero means time.Now.
 	Now   time.Time
@@ -152,6 +156,17 @@ type Queue struct {
 }
 
 var defaultLabels = map[string]string{"form": "Request form", "provider": "Provider sign-in", "board": "Join page", "ask": "Ask to join page"}
+
+// defaultLabel names a Via token the app did not.
+func defaultLabel(via string) string {
+	if label, ok := defaultLabels[via]; ok {
+		return label
+	}
+	if _, ok := ParseLinkVia(via); ok {
+		return "Share link"
+	}
+	return via
+}
 
 type queueRow struct {
 	Field, Username, Message, Via string
@@ -188,6 +203,8 @@ var templates = template.Must(template.New("join").Parse(
 		`{{else}}<p class="comfy-join-lead">Choose a username and password and tell the owners who you are. You can sign in once an owner approves your request. Requests nobody answers are deleted after 30 days.</p>` +
 		`<form class="comfy-join-form" action="{{.Action}}" method="post">` +
 		`{{if .CSRFField}}<input type="hidden" name="{{.CSRFField}}" value="{{.CSRF}}">{{end}}` +
+		`{{if .Link}}<input type="hidden" name="link" value="{{.Link}}">{{end}}` +
+		`{{if .From}}<p class="comfy-join-from">You came from <bdi>{{.From}}</bdi>. The owners will see that with your request.</p>{{end}}` +
 		`<label for="comfy-join-username">Username</label>` +
 		`<input id="comfy-join-username" name="username" value="{{.Username}}" required maxlength="{{.MaxUsername}}" autocomplete="username" autocapitalize="none" spellcheck="false"{{if .UsernameHint}} aria-describedby="comfy-join-username-hint"{{end}}>` +
 		`{{if .UsernameHint}}<p id="comfy-join-username-hint" class="comfy-join-hint">{{.UsernameHint}}</p>{{end}}` +
@@ -303,13 +320,11 @@ func (q Queue) HTML() template.HTML {
 		}
 		via, ok := q.Labels[r.Via]
 		if !ok {
-			if via, ok = defaultLabels[r.Via]; !ok {
-				via = r.Via
-			}
+			via = defaultLabel(r.Via)
 		}
 		v.Rows = append(v.Rows, queueRow{
 			Field: RequestField(r.Key()), Username: plaintext.Line(r.Username, MaxUsername), Message: r.Message,
-			Via: plaintext.Line(via, 40), When: q.Times.Stamp(r.Requested), WhenISO: displaytime.ISO(r.Requested),
+			Via: plaintext.Line(via, maxFrom), When: q.Times.Stamp(r.Requested), WhenISO: displaytime.ISO(r.Requested),
 			Expires: q.Times.Date(r.Expires()), ExpiresISO: displaytime.ISO(r.Expires()),
 		})
 	}

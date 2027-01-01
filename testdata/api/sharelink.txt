@@ -10,6 +10,17 @@ const (
 )
 
 const (
+	IncludeAsk = "ask"
+
+	MaxPlaces = 25
+)
+
+const (
+	FieldJoin   = "join"
+	FieldPlaces = "places"
+)
+
+const (
 	DefaultLifetimeDays = 7
 	MaxLifetimeDays     = 365
 )
@@ -61,6 +72,8 @@ var (
 
 var ErrAllowance = errors.New("sharelink: a card may widen only img-src, media-src, font-src or style-src")
 
+var ErrJoin = errors.New("choose whether people who open the link can join, and for how many: 1 to 25")
+
 var ErrLifetime = errors.New("choose how long the link works: 1 day, 1 week, 1 month, 3 months or 1 year")
 
 var ErrNotConfirmed = errors.New("tick the box to confirm that you want to stop all your links")
@@ -72,6 +85,12 @@ var ErrToken = errors.New("sharelink: not a share link token")
 func BasePolicy() csp.Policy
 
 func CopyPanel(link string) template.HTML
+
+func IncludeInvite(places int) string
+
+func IsJoinInclude(value string) bool
+
+func ParseJoin(values url.Values) (string, error)
 
 func ParseRevokeAll(values url.Values) error
 
@@ -129,6 +148,8 @@ type Card struct {
 
 	Action Action
 
+	Join JoinLine
+
 	Image Image
 
 	Body template.HTML
@@ -180,6 +201,8 @@ type Form struct {
 
 	Options []Option
 
+	Join JoinChoice
+
 	Error string
 
 	Submit string
@@ -203,6 +226,24 @@ type Item struct {
 	Kind string
 
 	ID string
+}
+
+type JoinChoice struct {
+	Ask bool
+
+	Invite bool
+
+	Chosen string
+}
+
+func (c JoinChoice) HTML() template.HTML
+
+type JoinLine struct {
+	Text string
+
+	Label string
+
+	URL string
 }
 
 type Key struct {
@@ -254,6 +295,12 @@ type Link struct {
 }
 
 func (l Link) Active(now time.Time) bool
+
+func (l Link) Asks() bool
+
+func (l Link) JoinLabel() string
+
+func (l Link) Places() int
 
 func (l Link) Status(now time.Time) Status
 
@@ -414,8 +461,10 @@ type Store interface {
 
 type Switch struct {
 	Action, CSRFField, CSRF string
-	Enabled                 bool
-	Error, Notice           string
+
+	Joining       bool
+	Enabled       bool
+	Error, Notice string
 }
 
 func (s Switch) HTML() template.HTML

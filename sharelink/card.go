@@ -53,6 +53,11 @@ type Card struct {
 	Expires time.Time
 	// Action is the one primary action, such as "Read the original article".
 	Action Action
+	// Join optionally offers the visitor a way to join, or to ask to, at the
+	// foot of the page. Set it only for a link whose maker chose it
+	// (Link.Asks, Link.Places) and while it would work. Chat previews and the plain-text preview never
+	// carry it.
+	Join JoinLine
 	// Image is an optional picture beside the header. Most cards leave it
 	// empty.
 	Image Image
@@ -78,6 +83,17 @@ type Action struct {
 	External bool
 }
 
+// JoinLine is the line at the foot of a card offering a way to join.
+type JoinLine struct {
+	// Text comes before the link, such as "Want to read here too?".
+	Text string
+	// Label is the link text; blank means "Ask to join".
+	Label string
+	// URL is a root-relative path in the app. Anything else, or blank,
+	// renders no line.
+	URL string
+}
+
 // Image is a card's optional picture. URL is a root-relative path in the app
 // or a public web address; anything else renders no image. The page's
 // Content-Security-Policy allows only the app's own images unless the card
@@ -95,6 +111,8 @@ type cardView struct {
 	Expires, ExpiresISO      string
 	Summary, Note, Quotes    []string
 	ActionURL, ImageURL, Alt string
+	JoinText, JoinLabel      string
+	JoinURL                  string
 	External                 bool
 	Body                     template.HTML
 }
@@ -136,6 +154,12 @@ func (c Card) view(times displaytime.Formatter, heading int) cardView {
 	if label := plaintext.Line(c.Action.Label, MaxSource); !blank(label) {
 		if u, ok := safeURL(c.Action.URL, c.Action.External); ok {
 			v.ActionLabel, v.ActionURL, v.External = label, u, c.Action.External
+		}
+	}
+	if u, ok := safeURL(c.Join.URL, false); ok {
+		v.JoinURL, v.JoinText, v.JoinLabel = u, plaintext.Line(c.Join.Text, MaxSource), plaintext.Line(c.Join.Label, MaxSource)
+		if blank(v.JoinLabel) {
+			v.JoinLabel = "Ask to join"
 		}
 	}
 	if u, ok := safeURL(c.Image.URL, !strings.HasPrefix(c.Image.URL, "/")); ok {
@@ -210,7 +234,8 @@ const cardMarkup = `{{define "rel"}}{{if .External}} rel="noopener noreferrer"{{
 	`{{if .Note}}<figure class="comfy-share-note"><blockquote>{{range .Note}}<p dir="auto">{{.}}</p>{{end}}</blockquote><figcaption>Note from <bdi>{{.Sharer}}</bdi></figcaption></figure>{{end}}` +
 	`{{if .Quotes}}<section class="comfy-share-quotes" aria-labelledby="comfy-share-quotes">{{template "subheading" .}}<ul>{{range .Quotes}}<li><blockquote><p dir="auto">{{.}}</p></blockquote></li>{{end}}</ul></section>{{end}}` +
 	`{{if .Body}}<div class="comfy-share-body">{{.Body}}</div>{{else if .Summary}}<div class="comfy-share-summary">{{range .Summary}}<p dir="auto">{{.}}</p>{{end}}</div>{{end}}` +
-	`<footer class="comfy-share-meta"><p>Shared by <bdi>{{.Sharer}}</bdi>.{{if .Expires}} This link works until <time datetime="{{.ExpiresISO}}">{{.Expires}}</time>.{{end}}</p>{{if and .Body .ActionURL}}<p><a href="{{.ActionURL}}"{{template "rel" .}}>{{.ActionLabel}}</a></p>{{end}}</footer>` +
+	`<footer class="comfy-share-meta"><p>Shared by <bdi>{{.Sharer}}</bdi>.{{if .Expires}} This link works until <time datetime="{{.ExpiresISO}}">{{.Expires}}</time>.{{end}}</p>{{if and .Body .ActionURL}}<p><a href="{{.ActionURL}}"{{template "rel" .}}>{{.ActionLabel}}</a></p>{{end}}` +
+	`{{if .JoinURL}}<p class="comfy-share-joining">{{if .JoinText}}{{.JoinText}} {{end}}<a href="{{.JoinURL}}">{{.JoinLabel}}</a></p>{{end}}</footer>` +
 	`</article>`
 
 // HTML renders the card to embed in an app page, such as a preview on the

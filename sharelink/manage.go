@@ -5,6 +5,7 @@ package sharelink
 import (
 	"html/template"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -31,7 +32,8 @@ type FormInput struct {
 
 // ParseForm reads the create form. It returns the input as far as it could
 // read it, so a form that comes back with an error keeps what the member
-// typed, and ErrLifetime, ErrNote or ErrInclude for the first problem. The
+// typed, and ErrLifetime, ErrInclude, ErrJoin or ErrNote for the first
+// problem. The join choice comes back among Include. The
 // app still checks that each include value names something the member may
 // share.
 func ParseForm(values url.Values) (FormInput, error) {
@@ -43,11 +45,17 @@ func ParseForm(values url.Values) (FormInput, error) {
 		return in, ErrInclude
 	}
 	in.Include = append([]string(nil), include...)
+	join, joinErr := ParseJoin(values)
+	if join != "" {
+		in.Include = append(in.Include, join)
+	}
 	switch {
 	case lifetimeErr != nil:
 		return in, lifetimeErr
-	case !validInclude(in.Include):
+	case slices.ContainsFunc(include, IsJoinInclude), !validInclude(in.Include):
 		return in, ErrInclude
+	case joinErr != nil:
+		return in, joinErr
 	}
 	note, err := plaintext.Note(in.Note, MaxNote)
 	if err != nil {
@@ -71,6 +79,9 @@ type Form struct {
 	OptionsLegend string
 	// Options are checkboxes the app supplies, sent as FieldInclude.
 	Options []Option
+	// Join offers letting the link's visitors join. Its zero value offers
+	// nothing.
+	Join JoinChoice
 	// Error is shown above the button, such as a limit message.
 	Error string
 	// Submit labels the button; blank means "Make a link".
@@ -99,8 +110,17 @@ var manageTemplates = template.Must(template.New("manage").Funcs(template.FuncMa
 	`<textarea id="comfy-share-note" name="note" rows="3" maxlength="{{.NoteMax}}" dir="auto">{{.Note}}</textarea>` +
 	`{{if .Options}}<fieldset class="comfy-share-options"><legend>{{if .OptionsLegend}}{{line .OptionsLegend}}{{else}}Also include{{end}}</legend>` +
 	`{{range $i, $o := .Options}}<label><input type="checkbox" name="include" value="{{$o.Value}}"{{if $o.Checked}} checked{{end}}> <span dir="auto">{{line $o.Label}}</span></label>{{end}}</fieldset>{{end}}` +
+	`{{.Join.HTML}}` +
 	`{{if .Error}}<p class="comfy-notice comfy-notice-error" role="alert">{{.Error}}</p>{{end}}` +
 	`<button type="submit">{{if .Submit}}{{.Submit}}{{else}}Make a link{{end}}</button></form>{{end}}` +
+
+	`{{define "join"}}<fieldset class="comfy-share-options comfy-share-join"><legend>Can people who open this link join?</legend>` +
+	`<label><input type="radio" name="join" value=""{{if not (or .Asks .Places)}} checked{{end}}> <span>No, it only shows what you shared</span></label>` +
+	`{{if .Ask}}<label><input type="radio" name="join" value="ask"{{if .Asks}} checked{{end}}> <span>They can ask, and an owner decides</span></label>{{end}}` +
+	`{{if .Invite}}<label><input type="radio" name="join" value="invite"{{if .Places}} checked{{end}} aria-describedby="comfy-share-join-help"> <span>They can join straight away, without approval</span></label>` +
+	`<label class="comfy-share-places" for="comfy-share-places"><span>How many people can join straight away</span> <input id="comfy-share-places" name="places" type="number" inputmode="numeric" min="1" max="{{.Max}}" value="{{.Show}}"></label>` +
+	`<p id="comfy-share-join-help" class="comfy-share-hint">Places go to whoever uses the link first, even if it was passed on to them. Revoking the link stops anybody else joining.</p>{{end}}` +
+	`</fieldset>{{end}}` +
 
 	`{{define "copy"}}<section class="comfy-share-copy comfy-notice" aria-labelledby="comfy-share-copy-title">` +
 	`<h2 id="comfy-share-copy-title">Copy this link now</h2>` +
@@ -111,9 +131,9 @@ var manageTemplates = template.Must(template.New("manage").Funcs(template.FuncMa
 
 	`{{define "list"}}{{if .Rows}}<ul class="comfy-share-links">{{range .Rows}}<li class="comfy-share-link" data-status="{{.Status}}">` +
 	`<div class="comfy-share-link-main"><p class="comfy-share-link-title">{{if .ItemURL}}<a href="{{.ItemURL}}" dir="auto">{{.Title}}</a>{{else}}<span dir="auto">{{.Title}}</span>{{end}}</p>` +
-	`<p class="comfy-share-link-meta"><span class="comfy-share-status">{{.StatusLabel}}</span>` +
-	`{{if .Member}} · made by <bdi>{{.Member}}</bdi>{{end}}` +
-	` · <time datetime="{{.WhenISO}}">{{.When}}</time> · <code>{{.Prefix}}</code></p>` +
+	`<p class="comfy-share-link-meta"><span class="comfy-share-status">{{.StatusLabel}}</span> <time datetime="{{.WhenISO}}">{{.When}}</time>` +
+	`{{if .Member}} · made by <bdi>{{.Member}}</bdi>{{end}}{{if .Join}} · {{.Join}}{{end}}` +
+	` · <code>{{.Prefix}}</code></p>` +
 	`{{if .Note}}<p class="comfy-share-link-note" dir="auto">{{.Note}}</p>{{end}}</div>` +
 	`{{if .RevokeURL}}<form action="{{.RevokeURL}}" method="post">{{if $.CSRFField}}<input type="hidden" name="{{$.CSRFField}}" value="{{$.CSRF}}">{{end}}` +
 	`<button type="submit" class="comfy-share-revoke" aria-label="Revoke the link to {{.Title}} made {{.Created}}">Revoke</button></form>{{end}}` +
@@ -121,10 +141,11 @@ var manageTemplates = template.Must(template.New("manage").Funcs(template.FuncMa
 
 	`{{define "switch"}}<form class="comfy-share-switch" action="{{.Action}}" method="post">` +
 	`{{if .CSRFField}}<input type="hidden" name="{{.CSRFField}}" value="{{.CSRF}}">{{end}}` +
-	`<label><input type="checkbox" name="enabled" value="1"{{if .Enabled}} checked{{end}} aria-describedby="comfy-share-switch-help"> Let members share items by link with people who have no account</label>` +
-	`<p id="comfy-share-switch-help" class="comfy-share-hint">Turning this off stops every existing link working until you turn it back on. Links still expire on their own dates.</p>` +
+	`<label><input type="checkbox" name="enabled" value="1"{{if .Enabled}} checked{{end}} aria-describedby="comfy-share-{{if .Joining}}joining-{{end}}switch-help"> {{if .Joining}}Let share links admit people without approval{{else}}Let members share items by link with people who have no account{{end}}</label>` +
+	`{{if .Joining}}<p id="comfy-share-joining-switch-help" class="comfy-share-hint">Members who can invite people can then make a link that lets the first people who use it join straight away. Turning this off stops every existing link letting people in, and the links still show what was shared.</p>` +
+	`{{else}}<p id="comfy-share-switch-help" class="comfy-share-hint">Turning this off stops every existing link working until you turn it back on. Links still expire on their own dates.</p>{{end}}` +
 	`{{if .Error}}<p class="comfy-notice comfy-notice-error" role="alert">{{.Error}}</p>{{end}}{{if .Notice}}<p class="comfy-notice" role="status">{{.Notice}}</p>{{end}}` +
-	`<button type="submit">Save</button></form>{{end}}` +
+	`<button type="submit">Save{{if .Joining}} joining choice{{end}}</button></form>{{end}}` +
 
 	`{{define "revokeall"}}<section class="comfy-share-revoke-all" aria-labelledby="comfy-share-revoke-all-title">` +
 	`<h2 id="comfy-share-revoke-all-title">Revoke all your links</h2>` +
@@ -220,6 +241,7 @@ type rowView struct {
 	ItemURL, RevokeURL         string
 	When, WhenISO, Created     string
 	Prefix, Note               string
+	Join                       string
 }
 
 type listView struct {
@@ -247,7 +269,7 @@ func (l List) HTML() template.HTML {
 func (r Row) view(now time.Time, times displaytime.Formatter) rowView {
 	v := rowView{
 		Status: r.Link.Status(now), Title: plaintext.Line(r.Title, MaxTitle), Member: plaintext.Line(r.Member, MaxSharer),
-		Created: times.Date(r.Link.Created), Prefix: r.Link.Prefix + "…", Note: plaintext.Line(r.Link.Note, 140),
+		Created: times.Date(r.Link.Created), Prefix: r.Link.Prefix + "…", Join: r.Link.JoinLabel(), Note: plaintext.Line(r.Link.Note, 140),
 	}
 	if v.Title == "" {
 		v.Title = "Shared item"
@@ -273,8 +295,11 @@ func (r Row) view(now time.Time, times displaytime.Formatter) rowView {
 // stores the setting and passes it to Config.Enabled.
 type Switch struct {
 	Action, CSRFField, CSRF string
-	Enabled                 bool
-	Error, Notice           string
+	// Joining makes this the switch for links that let people join straight
+	// away, a setting of its own. Apps start it off.
+	Joining       bool
+	Enabled       bool
+	Error, Notice string
 }
 
 // HTML renders the switch, or nothing when Action is not a root-relative path.
